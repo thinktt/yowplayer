@@ -1,84 +1,104 @@
-# yowdeps
+# The King Worker (yowking)
 
-Build pipeline for Ye Old Wizard dependency artifacts.
+This repo packages Johan de Koning's chess engine [The King](https://www.chessprogramming.org/The_King) (from Chessmaster) as a worker service.
 
-This repo prepares Chessmaster-derived assets used by the Ye Old Wizard runtime, primarily for:
-- https://github.com/thinktt/yowking
+The worker:
+- consumes move requests from NATS
+- selects book moves / personality settings
+- runs The King engine
+- replies with a move result
 
-Primary purpose: prepare dependency artifacts used by the yowworker in that repo.
+This repo is now worker-focused (engine wrapper + dependency build pipeline + container build/deploy helpers).
 
-## What It Builds
+## Related Repos
 
-`task build:dist` produces `../dist` (repo root `dist/`):
-- `dist/books/*.bin`: opening books converted from Chessmaster `.obk`
-- `dist/personalities.json`: personality metadata derived from `.CMP` + `assets/personalities.cfg`
-- `dist/TheKing350.exe`: Chessmaster 11 King350 executable
-- `dist/runbook`: Alpine Linux binary built from the JavaScript runbook for opening-book move lookup
+Deploy `yowapi` first (API/orchestrator), then deploy this worker service.
+
+- `yowapi` (API / game server / orchestrator): `https://github.com/thinktt/yowapi`
+
+`yowapi` owns users/games/domain logic and sends move requests to this worker via NATS.
+
+## What This Repo Builds
+
+The runtime `dist/` folder contains:
+
+- `dist/kingworker` (Linux worker binary)
+- `dist/enginewrap.exe` (Wine-side wrapper for engine IO)
+- `dist/TheKing350.exe` (King engine)
+- `dist/runbook` (opening-book helper binary)
+- `dist/books/*.bin` (Polyglot-style opening book artifacts)
+- `dist/personalities.json` (personality metadata/settings)
+- `dist/calibrations/clockTimes.json` (copied calibration timings)
 
 ## Prerequisites
 
-- Docker (daemon running)
-- Taskfile (`task`) CLI
-- Local Chessmaster install folder with `TheKing350.exe`, `Data/Opening Books/`, and `Data/Personalities/`
+- Docker
+- Task (`task`) CLI
+- Go (for local `gobuild` / `build:dist` steps)
+- A local Chessmaster install (for asset import)
 
-Install Taskfile (`task`) if needed:
+Install Task if needed:
 
 ```bash
 npm install --global @go-task/cli
 ```
 
-For other installation methods, use:
-- https://taskfile.dev/installation/
+## Environment
 
-## Setup
+This repo uses a single root `.env`.
 
-Create or update `.env` in repo root with your Chessmaster path:
+Minimum values you are likely to need:
 
 ```bash
-CM_DIR=/path/to/your/Chessmaster/install
+CM_DIR=/path/to/Chessmaster/install
+NATS_TOKEN=your-dev-nats-token
 ```
 
-Then import Chessmaster assets:
+`CM_DIR` is used by `import:cm`.
+`NATS_TOKEN` is used by the dev worker compose task.
+
+## Top-Level Workflow
+
+Current top-level steps:
+
+1. Import Chessmaster assets
+2. Build `dist/`
+3. Build the main worker image
+4. (Optional / current dev flow) deploy one dev worker
+
+Tasks:
 
 ```bash
-task cm:import
-```
-
-This populates `assets/cm` with books, personalities, and `TheKing350.exe`.
-
-## Build
-
-Run:
-
-```bash
+task import:cm
 task build:dist
+task build:image
+task deploy        # deploys one dev worker for now
 ```
 
-Build flow:
-1. Builds Docker image `yowdeps`
-2. Runs container pipeline (`scripts/build-all.sh`)
-3. Generates all artifacts in `/build/dist` inside container
-4. Copies artifacts back to local repo root `../dist`
-
-## Runbook Book-Path Behavior
-
-`dist/runbook` resolves books relative to the runbook binary location, not the current working directory.
-
-It always looks for:
-- `<runbook directory>/books/<bookName>`
-
-Example:
+Or run the full dev pipeline:
 
 ```bash
-../dist/runbook '{"moves":["d2d4"],"book":"EarlyQueen.bin"}'
+task dev:up
 ```
 
-## Useful Tasks
+## Task Summary
+
+List tasks:
 
 ```bash
 task --list
 ```
 
-- `cm:import`: import Chessmaster files from `CM_DIR` into `assets/cm`
-- `build:dist`: build all distributable artifacts
-- `clean:all`: cleanup assets, dist, and related Docker artifacts
+Most important tasks:
+
+- `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
+- `build:dist` - builds dependency artifacts + worker binaries into `dist/`
+- `build:image` - builds `zen:5000/yowking:latest`
+- `deploy:dev` - starts one worker from `deploy/compose.dev.yaml`
+- `deploy:dev:down` - stops the dev worker
+- `clean:all` - reset generated artifacts + imported CM assets + helper image
+
+## Notes
+
+- `deploy/compose.yowking.yaml` is generated and ignored.
+- `deploy/compose.dev.yaml` is the simple single-worker dev compose file.
