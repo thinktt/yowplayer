@@ -4,5 +4,6 @@ certs
 creds
 node_modules
 /assets/cm/*
+deploy/compose.yowking.yaml
 /assets/tools/pks
 /assets/personalities.cfg
