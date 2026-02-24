@@ -10,6 +10,13 @@ vars:
   CPU_END: "11"
 
 tasks:
+  import:yeoldwiz:
+    desc: Import build assets from the sibling yeoldwiz checkout
+    cmds:
+      - mkdir -p assets/tools
+      - cp ../yeoldwiz/yowdeps/assets/tools/pks assets/tools/pks
+      - cp ../yeoldwiz/yowdeps/assets/personalities.cfg assets/personalities.cfg
+
   dist:
     desc: Build dependency artifacts and worker binaries into root dist/
     cmds:

@@ -1,7 +1,8 @@
 dist
-assets
 *.env
 certs
 creds
 node_modules
-build/assets/cm
+/assets/cm/*
+/assets/tools/pks
+/assets/personalities.cfg
