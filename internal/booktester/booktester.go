@@ -285,6 +285,7 @@ func runMem(baseDir string) error {
 	if len(loaded) == 0 {
 		return errors.New("no .bin books loaded")
 	}
+	runtime.KeepAlive(loaded)
 	return nil
 }
 
