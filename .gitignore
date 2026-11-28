@@ -4,6 +4,8 @@ certs
 creds
 node_modules
 /assets/cm/*
+/assets/faces.dat
+/assets/faces.idx
 /deploy/compose.kingwcr.yaml
 /deploy/compose.king350.yaml
 /calibrations/king350/

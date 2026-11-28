@@ -39,6 +39,7 @@ The runtime `dist/` folder contains:
 - Standalone [Go Task binary](https://github.com/go-task/task/releases) (`task`)
 - Go (for local `gobuild` / `build:dist` steps)
 - A local Chessmaster install (for asset import)
+- A sibling `../yeoldwiz` checkout with `yowdeps/assets/personalities.cfg` and `yowdeps/assets/tools/pks`
 
 The standalone Task binary runs both workflows without Node.js on the host.
 
@@ -64,16 +65,18 @@ NATS_TOKEN=your-dev-nats-token
 
 Current top-level steps:
 
-1. Import Chessmaster assets
-2. Import KingWCR
-3. Build `dist/`
-4. Build the main worker image
-5. Build the deployment
-6. Deploy the workers (optional)
+1. Import the Ye Old Wizard build assets
+2. Import Chessmaster assets
+3. Import KingWCR
+4. Build `dist/`
+5. Build the main worker image
+6. Build the deployment
+7. Deploy the workers (optional)
 
 Tasks:
 
 ```bash
+task import:yeoldwiz
 task import:cm
 task import:kingwcr
 task build:dist
@@ -92,6 +95,7 @@ task --list --sort none
 
 Most important tasks:
 
+- `import:yeoldwiz` - copy the two build files from the sibling checkout
 - `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
 - `import:kingwcr` - import the KingWCR binary from `KINGWCR_PATH`
 - `build:dist` - build `dist/` with KingWCR and its Work Clock calibration
@@ -103,7 +107,8 @@ Most important tasks:
 - `dexi` - rebuild binaries/image and run dev worker attached (interactive logs)
 - `din` - rebuild binaries/image, run dev worker detached, then shell in
 - `depin` - run deps builder container and shell in for troubleshooting
-- `clean:all` - reset generated artifacts + imported CM assets + helper image
+- `clean:yeoldwiz` - remove the two files imported from Ye Old Wizard
+- `clean:all` - remove generated artifacts, imported assets, and the helper image
 
 ## Kingctl
 
@@ -139,6 +144,7 @@ If you don't have KingWCR, you can build the worker with the legacy engine from
 Chessmaster 11 with these tasks.
 
 ```bash
+task import:yeoldwiz
 task import:cm
 task build:dist:king350
 task build:image:king350

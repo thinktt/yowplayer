@@ -10,20 +10,20 @@ vars:
   KING350_IMAGE: "zen:5000/yowking:king350"
 
 tasks:
-  import:yeoldwiz:
-    desc: Import build assets from the sibling yeoldwiz checkout
-    cmds:
-      - mkdir -p assets/tools
-      - cp ../yeoldwiz/yowdeps/assets/tools/pks assets/tools/pks
-      - cp ../yeoldwiz/yowdeps/assets/personalities.cfg assets/personalities.cfg
-
   default:
     desc: Show available tasks
     cmds:
       - task --list --sort none
 
+  import:yeoldwiz:
+    desc: Step 1 - Import build assets from the sibling yeoldwiz checkout
+    cmds:
+      - mkdir -p assets/tools
+      - cp ../yeoldwiz/yowdeps/assets/tools/pks assets/tools/pks
+      - cp ../yeoldwiz/yowdeps/assets/personalities.cfg assets/personalities.cfg
+
   import:cm:
-    desc: Step 1 - Import Chessmaster assets from CM_DIR into assets/cm
+    desc: Step 2 - Import Chessmaster assets from CM_DIR into assets/cm
     cmds:
       - echo "CM_DIR=${CM_DIR}"
       - test -n "${CM_DIR}"
@@ -45,30 +45,30 @@ tasks:
         echo "actual hash : $hash"'
     
   import:kingwcr:
-    desc: Step 2 - Import the Work Clock King from KINGWCR_PATH into assets/cm
+    desc: Step 3 - Import the Work Clock King from KINGWCR_PATH into assets/cm
     cmds:
       - test -n "${KINGWCR_PATH}"
       - mkdir -p assets/cm
       - cp "${KINGWCR_PATH}" assets/cm/KingWCR.exe
 
   build:dist:
-    desc: Step 3 - Build dist/ with KingWCR and its Work Clock calibration
+    desc: Step 4 - Build dist/ with KingWCR and its Work Clock calibration
     cmds:
       - task: build:dist:engine
         vars: { BUILD_SCRIPT: build-kingwcr.sh }
 
   build:image:
-    desc: Step 4 - Build the KingWCR image and tag it as latest and kingWCR
+    desc: Step 5 - Build the KingWCR image and tag it as latest and kingWCR
     cmds:
       - sh build/build-image.sh KingWCR "{{.MAIN_IMAGE_LOCAL}}" "{{.KINGWCR_IMAGE}}"
 
   build:deployment:
-    desc: Step 5 - Generate KingWCR Compose (WORKERS=N or WORKERS=all, default 1)
+    desc: Step 6 - Generate KingWCR Compose (WORKERS=N or WORKERS=all, default 1)
     cmds:
       - sh deploy/build-kingwcr.sh "{{.KINGWCR_IMAGE}}"
 
   deploy:
-    desc: Step 6 - Deploy the KingWCR workers
+    desc: Step 7 - Deploy the KingWCR workers
     preconditions:
       - sh: test -s deploy/compose.kingwcr.yaml
         msg: Run task build:deployment first.
@@ -178,8 +178,8 @@ tasks:
       - docker exec -it yowdeps-build ash
   
   clean:all:
-    desc: Remove dist, generated compose files, imported CM assets, and helper build image/container
-    deps: [clean:compose, clean:dist, clean:cm, clean:images]
+    desc: Remove dist, generated compose files, imported assets, and helper build image/container
+    deps: [clean:compose, clean:dist, clean:cm, clean:yeoldwiz, clean:images]
   
   clean:compose:
     desc: Remove generated compose files
@@ -196,6 +196,11 @@ tasks:
     desc: Remove imported Chessmaster assets (assets/cm)
     cmds:
       - rm -rf assets/cm
+
+  clean:yeoldwiz:
+    desc: Remove the files imported from yeoldwiz
+    cmds:
+      - rm -f assets/tools/pks assets/personalities.cfg
 
   clean:images:
     desc: Remove local build helper image/container
