@@ -14,6 +14,11 @@ import (
 
 var log = logrus.New()
 
+const (
+	moveAckWait          = 30 * time.Second
+	moveProgressInterval = 15 * time.Second
+)
+
 func main() {
 	token := os.Getenv("NATS_TOKEN")
 	if token == "" {
@@ -74,13 +79,17 @@ func main() {
 		moveReqSubject,
 		consumerName,
 		nats.ManualAck(),
-		nats.AckWait(30*time.Second),
+		nats.AckWait(moveAckWait),
 	)
 	if err != nil {
 		log.Fatalf("Error subscribing to stream queue: %v", err)
 	}
 
-	for {
+	runWorker(js, sub)
+}
+
+func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
+	for sub.IsValid() {
 		msgs, err := sub.Fetch(1)
 		if err != nil && err == nats.ErrTimeout {
 			continue
@@ -100,8 +109,9 @@ func main() {
 		meta, err := m.Metadata()
 		if err != nil {
 			log.Errorf("Error retrieving message metadata: %v", err)
+		} else {
+			log.Println("Received message seq:", meta.Sequence.Stream, "msgId:", meta.Sequence.Consumer)
 		}
-		log.Println("Received message seq:", meta.Sequence.Stream, "msgId:", meta.Sequence.Consumer)
 
 		// Create a new instance of engine.Settings
 		var moveReq models.MoveReq
@@ -111,6 +121,9 @@ func main() {
 		if err != nil {
 			errMsg := fmt.Sprintf("Error unmarshaling data: %v", err)
 			log.Error(errMsg)
+			if err := m.Term(); err != nil {
+				log.Errorf("Error dropping malformed move request: %v", err)
+			}
 			continue
 		}
 
@@ -121,20 +134,52 @@ func main() {
 			"workerTag": moveReq.WorkerTag,
 		})
 
+		stopProgress := startProgressHeartbeat(m, logContext)
 		moveRes, err := moves.HandleMoveReq(moveReq)
 		if err != nil {
 			logContext.Errorf("Error handling move request: %v", err)
-			continue
+			errMsg := err.Error()
+			moveRes = models.MoveData{Err: &errMsg}
 		}
+		moveRes.GameId = moveReq.GameId
+		moveRes.WorkerTag = moveReq.WorkerTag
 
 		err = PubMoveRes(js, moveRes)
 		if err != nil {
+			stopProgress()
 			logContext.Errorf("Error publishing move response: %v", err)
-			// continue
+			continue
 		}
-		logContext.Println("succesfully published move response")
+		stopProgress()
+		logContext.Println("successfully published move response")
+		if err := m.Ack(); err != nil {
+			logContext.Errorf("Error acknowledging move request: %v", err)
+		}
+	}
+}
 
-		m.Ack()
+func startProgressHeartbeat(m *nats.Msg, logContext *logrus.Entry) func() {
+	done := make(chan struct{})
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		ticker := time.NewTicker(moveProgressInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if err := m.InProgress(); err != nil {
+					logContext.Warnf("Error extending move request acknowledgement: %v", err)
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+
+	return func() {
+		close(done)
+		<-stopped
 	}
 }
 
