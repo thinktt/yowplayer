@@ -20,14 +20,7 @@ func main() {
 		log.Fatal("NATS_TOKEN environment variable is not set")
 	}
 
-	// if WORKER_TAG exist then modify the subject and consumer names accordingly
-	workerTag := os.Getenv("WORKER_TAG")
-	moveReqSubject := "move-req"
-	consumerName := "kingworkers"
-	if workerTag != "" {
-		moveReqSubject += "." + workerTag
-		consumerName += "-" + workerTag
-	}
+	moveReqSubject, consumerName := workerSubjects(os.Getenv("WORKER_TAG"))
 
 	natsUrl := os.Getenv("NATS_URL")
 	if natsUrl == "" {
@@ -51,7 +44,7 @@ func main() {
 	// Create move-req-stream
 	_, err = js.AddStream(&nats.StreamConfig{
 		Name:     "move-req-stream",
-		Subjects: []string{"move-req", "move-req.*"},
+		Subjects: []string{"move-req.*"},
 	})
 	if err != nil {
 		log.Printf("Failed to create stream: %v", err)
@@ -127,7 +120,7 @@ func main() {
 			continue
 		}
 
-		err = PubMoveRes(js, moveRes)
+		err = PubMoveRes(js, moveReq, moveRes)
 		if err != nil {
 			logContext.Errorf("Error publishing move response: %v", err)
 			// continue
@@ -138,16 +131,31 @@ func main() {
 	}
 }
 
-// PubMoveRes publishes the move data to the move_res.<gameId> subject
-func PubMoveRes(js nats.JetStreamContext, moveData models.MoveData) error {
+func tagOrDefault(tag string) string {
+	if tag == "" {
+		return "default"
+	}
+	return tag
+}
+
+func workerSubjects(workerTag string) (subject, consumerName string) {
+	workerTag = tagOrDefault(workerTag)
+	return "move-req." + workerTag, "kingworkers-" + workerTag
+}
+
+// PubMoveRes sends the reply to the API instance that requested the move.
+func PubMoveRes(js nats.JetStreamContext, moveReq models.MoveReq, moveData models.MoveData) error {
+	moveData.GameId = moveReq.GameId
+	moveData.WorkerTag = tagOrDefault(moveReq.WorkerTag)
+	moveData.Index = len(moveReq.Moves)
+
 	// Convert your moveData to JSON
 	data, err := json.Marshal(moveData)
 	if err != nil {
 		return err
 	}
 
-	// Generate the subject name
-	subject := fmt.Sprintf("move-res.%s", moveData.GameId)
+	subject := "move-res." + tagOrDefault(moveReq.ApiTag)
 
 	// Publish the data
 	_, err = js.Publish(subject, data)
