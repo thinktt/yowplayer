@@ -46,7 +46,7 @@ func TestReadEngineOutPublishesLatestCandidate(t *testing.T) {
 	), moveChan, 0)
 
 	result := <-moveChan
-	if !result.isFinalMove {
+	if !result.isFinalUpdate {
 		t.Fatal("expected final engine output")
 	}
 	if result.moveData.AlgebraMove != "Nf3" {

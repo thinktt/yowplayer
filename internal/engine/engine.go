@@ -32,8 +32,8 @@ const (
 )
 
 type engineMove struct {
-	moveData    MoveData
-	isFinalMove bool
+	moveData      MoveData
+	isFinalUpdate bool
 }
 
 func GetMove(settings Settings) (MoveData, error) {
@@ -150,7 +150,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	select {
 	case result := <-moveChan:
 		// having move Data right now means the engine didn't like the settings
-		if result.isFinalMove {
+		if result.isFinalUpdate {
 			return result.moveData, nil
 		}
 	default:
@@ -160,39 +160,42 @@ func GetMove(settings Settings) (MoveData, error) {
 	// start the engine
 	engine.Write([]byte("go\n"))
 
+	moveData := waitForEngineMove(moveChan, moveTimeout)
+	return moveData, nil
+}
+
+func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) MoveData {
 	timer := time.NewTimer(moveTimeout)
 	defer timer.Stop()
 
-	// Keep the newest post-line move available as a fallback if the final move
-	// does not arrive before the worker's deadline.
-	moveCandidate := MoveData{}
+	var latestCandidate MoveData
 	for {
 		select {
-		case result := <-moveChan:
-			if hasMove(result.moveData) {
-				moveCandidate = result.moveData
-			}
-			if result.isFinalMove {
-				return result.moveData, nil
-			}
-		case <-timer.C:
-			if hasMove(moveCandidate) {
-				warning := fmt.Sprintf(
-					"engine timed out after %s; using latest analysis move",
-					moveTimeout,
-				)
-				moveCandidate.Warning = &warning
-				moveCandidate.Type = "engine"
-				return moveCandidate, nil
+		case update := <-moveChan:
+			if update.isFinalUpdate {
+				return update.moveData
 			}
 
-			errMsg := fmt.Sprintf(
-				"engine timed out after %s without a usable move",
-				moveTimeout,
-			)
-			return MoveData{Err: &errMsg}, nil
+			if hasMove(update.moveData) {
+				latestCandidate = update.moveData
+			}
+
+		case <-timer.C:
+			return makeTimeoutResponse(latestCandidate, moveTimeout)
 		}
 	}
+}
+
+func makeTimeoutResponse(moveCandidate MoveData, moveTimeout time.Duration) MoveData {
+	if !hasMove(moveCandidate) {
+		errMsg := fmt.Sprintf("engine timed out after %s without a usable move", moveTimeout)
+		return MoveData{Err: &errMsg}
+	}
+
+	warning := fmt.Sprintf("engine timed out after %s; using latest analysis move", moveTimeout)
+	moveCandidate.Warning = &warning
+	moveCandidate.Type = "engine"
+	return moveCandidate
 }
 
 func getMoveTimeout() (time.Duration, error) {
@@ -285,7 +288,7 @@ func reapExitedWineChildren() int {
 func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 	s := bufio.NewScanner(r)
 	moveCandidate := MoveData{}
-	isFinalMove := false
+	isFinalUpdate := false
 
 	for s.Scan() {
 		engineLine := s.Text()
@@ -298,7 +301,7 @@ func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 			strings.Contains(engineLine, "Illegal") {
 			errStr := "callout by engine: " + engineLine
 			moveCandidate = MoveData{Err: &errStr}
-			isFinalMove = true
+			isFinalUpdate = true
 			break
 		}
 
@@ -306,7 +309,7 @@ func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 		words := strings.Fields(engineLine)
 		if strings.Contains(engineLine, "move") && len(words) == 2 {
 			moveCandidate.CoordinateMove = strings.Fields(engineLine)[1]
-			isFinalMove = true
+			isFinalUpdate = true
 			break
 		}
 
@@ -321,7 +324,7 @@ func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 		// if the move line is the stopId move line, break and send this move
 		if moveData.Id == stopId {
 			log.Println("engine found stopId, move:", moveData.AlgebraMove)
-			isFinalMove = true
+			isFinalUpdate = true
 			break
 		}
 	}
@@ -329,13 +332,13 @@ func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 		log.WithError(err).Error("failed to read engine output")
 	}
 
-	if !isFinalMove && !hasMove(moveCandidate) {
+	if !isFinalUpdate && !hasMove(moveCandidate) {
 		errStr := "engine output closed before producing a move"
 		moveCandidate.Err = &errStr
 	}
 	sendLatestEngineMove(moveChan, engineMove{
-		moveData:    moveCandidate,
-		isFinalMove: true,
+		moveData:      moveCandidate,
+		isFinalUpdate: true,
 	})
 }
 
