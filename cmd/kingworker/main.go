@@ -15,7 +15,7 @@ import (
 var log = logrus.New()
 
 const (
-	moveAckWait          = 30 * time.Second
+	moveAckWaitTime      = 30 * time.Second
 	moveProgressInterval = 15 * time.Second
 )
 
@@ -75,16 +75,19 @@ func main() {
 		log.Println("move-res-stream found or created")
 	}
 
+	// Set up the pull subscription so the worker can fetch and acknowledge move requests
+	// AckWait tells JetStream how long to wait for an acknowledgement before retrying delivery
 	sub, err := js.PullSubscribe(
 		moveReqSubject,
 		consumerName,
 		nats.ManualAck(),
-		nats.AckWait(moveAckWait),
+		nats.AckWait(moveAckWaitTime),
 	)
 	if err != nil {
 		log.Fatalf("Error subscribing to stream queue: %v", err)
 	}
 
+	// the JetStream is set up, start the worker
 	runWorker(js, sub)
 }
 
@@ -116,11 +119,14 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 		// Create a new instance of engine.Settings
 		var moveReq models.MoveReq
 
+		// attempt to unmarshall the message
+		// if the message is malformed use m.Term to cancel the message in nats
+		// m.Term let's nats record the message was rejeted and should not be resent
 		err = json.Unmarshal(m.Data, &moveReq)
 		if err != nil {
 			errMsg := fmt.Sprintf("Error unmarshaling data: %v", err)
 			log.Error(errMsg)
-			// A redelivery would contain the same malformed request.
+
 			err = m.Term()
 			if err != nil {
 				log.Errorf("Error dropping malformed move request: %v", err)
@@ -135,7 +141,11 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 			"workerTag": moveReq.WorkerTag,
 		})
 
-		stopProgress := startProgressHeartbeat(m, logContext)
+		// start a moveReqHearbeat contiually let's NATS know via m.InProgress
+		// that the worker is alive and working and to extend the moveTimer
+		heartbeat := moveReqHearbeat{}
+		heartbeat.Start(m, logContext)
+
 		moveRes, err := moves.HandleMoveReq(moveReq)
 		if err != nil {
 			logContext.Errorf("Error handling move request: %v", err)
@@ -147,11 +157,11 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 
 		err = PubMoveRes(js, moveRes)
 		if err != nil {
-			stopProgress()
+			heartbeat.Stop()
 			logContext.Errorf("Error publishing move response: %v", err)
 			continue
 		}
-		stopProgress()
+		heartbeat.Stop()
 		logContext.Println("successfully published move response")
 		err = m.Ack()
 		if err != nil {
@@ -160,11 +170,16 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 	}
 }
 
-func startProgressHeartbeat(m *nats.Msg, logContext *logrus.Entry) func() {
-	done := make(chan struct{})
-	stopped := make(chan struct{})
+type moveReqHearbeat struct {
+	stop    chan struct{}
+	stopped chan struct{}
+}
+
+func (h *moveReqHearbeat) Start(m *nats.Msg, logContext *logrus.Entry) {
+	h.stop = make(chan struct{})
+	h.stopped = make(chan struct{})
 	go func() {
-		defer close(stopped)
+		defer close(h.stopped)
 		ticker := time.NewTicker(moveProgressInterval)
 		defer ticker.Stop()
 		for {
@@ -174,16 +189,16 @@ func startProgressHeartbeat(m *nats.Msg, logContext *logrus.Entry) func() {
 				if err != nil {
 					logContext.Warnf("Error extending move request acknowledgement: %v", err)
 				}
-			case <-done:
+			case <-h.stop:
 				return
 			}
 		}
 	}()
+}
 
-	return func() {
-		close(done)
-		<-stopped
-	}
+func (h *moveReqHearbeat) Stop() {
+	close(h.stop)
+	<-h.stopped
 }
 
 // PubMoveRes publishes the move data to the move_res.<gameId> subject
