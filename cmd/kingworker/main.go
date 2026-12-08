@@ -116,11 +116,11 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 		// Create a new instance of engine.Settings
 		var moveReq models.MoveReq
 
-		// Unmarshal the JSON data errors will be relayed to via move response
 		err = json.Unmarshal(m.Data, &moveReq)
 		if err != nil {
 			errMsg := fmt.Sprintf("Error unmarshaling data: %v", err)
 			log.Error(errMsg)
+			// A redelivery would contain the same malformed request.
 			if err := m.Term(); err != nil {
 				log.Errorf("Error dropping malformed move request: %v", err)
 			}
