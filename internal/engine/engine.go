@@ -31,9 +31,9 @@ const (
 	engineStopTimeout  = 5 * time.Second
 )
 
-type engineOutput struct {
-	moveData MoveData
-	final    bool
+type engineMove struct {
+	moveData    MoveData
+	isFinalMove bool
 }
 
 func GetMove(settings Settings) (MoveData, error) {
@@ -62,6 +62,9 @@ func GetMove(settings Settings) (MoveData, error) {
 	} else {
 		cmd = exec.Command("wine", "enginewrap.exe")
 	}
+
+	// on cmd.Start engine launcher gets process group independent from Kingworker's
+	// if quit hangs, Kingworker can kill that group and keep running
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	engine, err := cmd.StdinPipe()
@@ -82,7 +85,9 @@ func GetMove(settings Settings) (MoveData, error) {
 		return MoveData{}, err
 	}
 
-	moveChan := make(chan engineOutput, 1)
+	// a channel for moves candidates with a single buffer
+	// buffer, keeps reader from getting stuck if worker times out
+	moveChan := make(chan engineMove, 1)
 
 	// start the engine
 	err = cmd.Start()
@@ -145,7 +150,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	select {
 	case result := <-moveChan:
 		// having move Data right now means the engine didn't like the settings
-		if result.final {
+		if result.isFinalMove {
 			return result.moveData, nil
 		}
 	default:
@@ -167,7 +172,7 @@ func GetMove(settings Settings) (MoveData, error) {
 			if hasMove(result.moveData) {
 				moveCandidate = result.moveData
 			}
-			if result.final {
+			if result.isFinalMove {
 				return result.moveData, nil
 			}
 		case <-timer.C:
@@ -277,10 +282,10 @@ func reapExitedWineChildren() int {
 	}
 }
 
-func readEngineOut(r io.Reader, moveChan chan engineOutput, stopId int) {
+func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 	s := bufio.NewScanner(r)
 	moveCandidate := MoveData{}
-	final := false
+	isFinalMove := false
 
 	for s.Scan() {
 		engineLine := s.Text()
@@ -293,7 +298,7 @@ func readEngineOut(r io.Reader, moveChan chan engineOutput, stopId int) {
 			strings.Contains(engineLine, "Illegal") {
 			errStr := "callout by engine: " + engineLine
 			moveCandidate = MoveData{Err: &errStr}
-			final = true
+			isFinalMove = true
 			break
 		}
 
@@ -301,7 +306,7 @@ func readEngineOut(r io.Reader, moveChan chan engineOutput, stopId int) {
 		words := strings.Fields(engineLine)
 		if strings.Contains(engineLine, "move") && len(words) == 2 {
 			moveCandidate.CoordinateMove = strings.Fields(engineLine)[1]
-			final = true
+			isFinalMove = true
 			break
 		}
 
@@ -311,12 +316,12 @@ func readEngineOut(r io.Reader, moveChan chan engineOutput, stopId int) {
 			continue
 		}
 		moveCandidate = moveData
-		sendLatestEngineOutput(moveChan, engineOutput{moveData: moveCandidate})
+		sendLatestEngineMove(moveChan, engineMove{moveData: moveCandidate})
 
 		// if the move line is the stopId move line, break and send this move
 		if moveData.Id == stopId {
 			log.Println("engine found stopId, move:", moveData.AlgebraMove)
-			final = true
+			isFinalMove = true
 			break
 		}
 	}
@@ -324,17 +329,17 @@ func readEngineOut(r io.Reader, moveChan chan engineOutput, stopId int) {
 		log.WithError(err).Error("failed to read engine output")
 	}
 
-	if !final && !hasMove(moveCandidate) {
+	if !isFinalMove && !hasMove(moveCandidate) {
 		errStr := "engine output closed before producing a move"
 		moveCandidate.Err = &errStr
 	}
-	sendLatestEngineOutput(moveChan, engineOutput{
-		moveData: moveCandidate,
-		final:    true,
+	sendLatestEngineMove(moveChan, engineMove{
+		moveData:    moveCandidate,
+		isFinalMove: true,
 	})
 }
 
-func sendLatestEngineOutput(moveChan chan engineOutput, result engineOutput) {
+func sendLatestEngineMove(moveChan chan engineMove, result engineMove) {
 	select {
 	case moveChan <- result:
 		return

@@ -39,14 +39,14 @@ done
 
 func TestReadEngineOutPublishesLatestCandidate(t *testing.T) {
 	log = logrus.New().WithField("test", true)
-	moveChan := make(chan engineOutput, 1)
+	moveChan := make(chan engineMove, 1)
 
 	readEngineOut(strings.NewReader(
 		"8 12 20 100 e4 e5\n9 18 35 200 Nf3 Nc6\n",
 	), moveChan, 0)
 
 	result := <-moveChan
-	if !result.final {
+	if !result.isFinalMove {
 		t.Fatal("expected final engine output")
 	}
 	if result.moveData.AlgebraMove != "Nf3" {
