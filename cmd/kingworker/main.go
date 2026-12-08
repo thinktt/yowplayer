@@ -25,14 +25,8 @@ func main() {
 		log.Fatal("NATS_TOKEN environment variable is not set")
 	}
 
-	// if WORKER_TAG exist then modify the subject and consumer names accordingly
 	workerTag := os.Getenv("WORKER_TAG")
-	moveReqSubject := "move-req"
-	consumerName := "kingworkers"
-	if workerTag != "" {
-		moveReqSubject += "." + workerTag
-		consumerName += "-" + workerTag
-	}
+	moveReqSubject, consumerName := getMoveRequestRouting(workerTag)
 
 	natsUrl := os.Getenv("NATS_URL")
 	if natsUrl == "" {
@@ -56,7 +50,7 @@ func main() {
 	// Create move-req-stream
 	_, err = js.AddStream(&nats.StreamConfig{
 		Name:     "move-req-stream",
-		Subjects: []string{"move-req", "move-req.*"},
+		Subjects: []string{"move-req.*"},
 	})
 	if err != nil {
 		log.Printf("Failed to create stream: %v", err)
@@ -152,10 +146,8 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 			errMsg := err.Error()
 			moveRes = models.MoveData{Err: &errMsg}
 		}
-		moveRes.GameId = moveReq.GameId
-		moveRes.WorkerTag = moveReq.WorkerTag
 
-		err = PubMoveRes(js, moveRes)
+		err = publishMoveResponse(js, moveReq, moveRes)
 		if err != nil {
 			heartbeat.Stop()
 			logContext.Errorf("Error publishing move response: %v", err)
@@ -201,16 +193,33 @@ func (h *moveReqHearbeat) Stop() {
 	<-h.stopped
 }
 
-// PubMoveRes publishes the move data to the move_res.<gameId> subject
-func PubMoveRes(js nats.JetStreamContext, moveData models.MoveData) error {
+func getTagOrDefault(tag string) string {
+	if tag == "" {
+		return "default"
+	}
+	return tag
+}
+
+func getMoveRequestRouting(workerTag string) (string, string) {
+	workerTag = getTagOrDefault(workerTag)
+	subject := "move-req." + workerTag
+	consumerName := "kingworkers-" + workerTag
+	return subject, consumerName
+}
+
+// send the reply to the API instance that requested the move
+func publishMoveResponse(js nats.JetStreamContext, moveReq models.MoveReq, moveData models.MoveData) error {
+	moveData.GameId = moveReq.GameId
+	moveData.WorkerTag = getTagOrDefault(moveReq.WorkerTag)
+	moveData.Index = len(moveReq.Moves)
+
 	// Convert your moveData to JSON
 	data, err := json.Marshal(moveData)
 	if err != nil {
 		return err
 	}
 
-	// Generate the subject name
-	subject := fmt.Sprintf("move-res.%s", moveData.GameId)
+	subject := "move-res." + getTagOrDefault(moveReq.ApiTag)
 
 	// Publish the data
 	_, err = js.Publish(subject, data)
