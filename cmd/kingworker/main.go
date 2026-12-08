@@ -121,7 +121,8 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 			errMsg := fmt.Sprintf("Error unmarshaling data: %v", err)
 			log.Error(errMsg)
 			// A redelivery would contain the same malformed request.
-			if err := m.Term(); err != nil {
+			err = m.Term()
+			if err != nil {
 				log.Errorf("Error dropping malformed move request: %v", err)
 			}
 			continue
@@ -152,7 +153,8 @@ func runWorker(js nats.JetStreamContext, sub *nats.Subscription) {
 		}
 		stopProgress()
 		logContext.Println("successfully published move response")
-		if err := m.Ack(); err != nil {
+		err = m.Ack()
+		if err != nil {
 			logContext.Errorf("Error acknowledging move request: %v", err)
 		}
 	}
@@ -168,7 +170,8 @@ func startProgressHeartbeat(m *nats.Msg, logContext *logrus.Entry) func() {
 		for {
 			select {
 			case <-ticker.C:
-				if err := m.InProgress(); err != nil {
+				err := m.InProgress()
+				if err != nil {
 					logContext.Warnf("Error extending move request acknowledgement: %v", err)
 				}
 			case <-done:
