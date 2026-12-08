@@ -20,7 +20,8 @@ func main() {
 		log.Fatal("NATS_TOKEN environment variable is not set")
 	}
 
-	moveReqSubject, consumerName := workerSubjects(os.Getenv("WORKER_TAG"))
+	workerTag := os.Getenv("WORKER_TAG")
+	moveReqSubject, consumerName := getMoveRequestRouting(workerTag)
 
 	natsUrl := os.Getenv("NATS_URL")
 	if natsUrl == "" {
@@ -120,7 +121,7 @@ func main() {
 			continue
 		}
 
-		err = PubMoveRes(js, moveReq, moveRes)
+		err = publishMoveResponse(js, moveReq, moveRes)
 		if err != nil {
 			logContext.Errorf("Error publishing move response: %v", err)
 			// continue
@@ -131,22 +132,24 @@ func main() {
 	}
 }
 
-func tagOrDefault(tag string) string {
+func getTagOrDefault(tag string) string {
 	if tag == "" {
 		return "default"
 	}
 	return tag
 }
 
-func workerSubjects(workerTag string) (subject, consumerName string) {
-	workerTag = tagOrDefault(workerTag)
-	return "move-req." + workerTag, "kingworkers-" + workerTag
+func getMoveRequestRouting(workerTag string) (string, string) {
+	workerTag = getTagOrDefault(workerTag)
+	subject := "move-req." + workerTag
+	consumerName := "kingworkers-" + workerTag
+	return subject, consumerName
 }
 
-// PubMoveRes sends the reply to the API instance that requested the move.
-func PubMoveRes(js nats.JetStreamContext, moveReq models.MoveReq, moveData models.MoveData) error {
+// send the reply to the API instance that requested the move
+func publishMoveResponse(js nats.JetStreamContext, moveReq models.MoveReq, moveData models.MoveData) error {
 	moveData.GameId = moveReq.GameId
-	moveData.WorkerTag = tagOrDefault(moveReq.WorkerTag)
+	moveData.WorkerTag = getTagOrDefault(moveReq.WorkerTag)
 	moveData.Index = len(moveReq.Moves)
 
 	// Convert your moveData to JSON
@@ -155,7 +158,7 @@ func PubMoveRes(js nats.JetStreamContext, moveReq models.MoveReq, moveData model
 		return err
 	}
 
-	subject := "move-res." + tagOrDefault(moveReq.ApiTag)
+	subject := "move-res." + getTagOrDefault(moveReq.ApiTag)
 
 	// Publish the data
 	_, err = js.Publish(subject, data)
