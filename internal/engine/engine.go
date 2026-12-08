@@ -147,6 +147,7 @@ func GetMove(settings Settings) (MoveData, error) {
 		engine.Write([]byte(moveStr))
 	}
 
+	// check for setup errors already reported by the engine before sending go
 	select {
 	case result := <-moveChan:
 		// having move Data right now means the engine didn't like the settings
