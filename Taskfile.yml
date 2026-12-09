@@ -42,6 +42,13 @@ tasks:
         echo "correct hash: d3ef7f9453b372e094bac18ce262b442";
         echo "actual hash : $hash"'
     
+  import:kingwcr:
+    desc: Import the Work Clock King from KINGWCR_PATH into assets/cm
+    cmds:
+      - test -n "${KINGWCR_PATH}"
+      - mkdir -p assets/cm
+      - cp "${KINGWCR_PATH}" assets/cm/KingWCR.exe
+
   build:dist:
     desc: Step 2 - Build full runtime dist/ (deps artifacts + calibrations + Go binaries)
     cmds:
