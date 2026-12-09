@@ -50,16 +50,27 @@ tasks:
       - cp "${KINGWCR_PATH}" assets/cm/KingWCR.exe
 
   build:dist:
-    desc: Step 2 - Build full runtime dist/ (deps artifacts + calibrations + Go binaries)
+    desc: Step 2 - Build dist/ with KingWCR and its Work Clock calibration
+    aliases: [build:dist:kingwcr]
+    cmds:
+      - task: build:dist:engine
+        vars: { BUILD_SCRIPT: build-kingwcr.sh }
+
+  build:dist:king350:
+    desc: Build dist/ with King350 and its dev calibration
+    cmds:
+      - task: build:dist:engine
+        vars: { BUILD_SCRIPT: build-king350.sh }
+
+  build:dist:engine:
+    internal: true
     cmds:
       - docker build -f Dockerfile.dist -t {{.DEPS_IMAGE}} .
-      - rm -rf dist
       - docker rm -f yowdeps-build || true
-      - docker run --name yowdeps-build {{.DEPS_IMAGE}} ./scripts/build-all.sh
+      - docker run --name yowdeps-build {{.DEPS_IMAGE}} ./scripts/{{.BUILD_SCRIPT}}
+      - rm -rf dist
       - docker cp yowdeps-build:/build/dist ./dist
       - docker rm yowdeps-build
-      - mkdir -p dist/calibrations
-      - cp assets/devClockTimes.json dist/calibrations/clockTimes.json
       - cp -r fixtures dist/fixtures
       - task gobuild
 

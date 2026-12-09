@@ -10,6 +10,7 @@ WORKDIR /build
 COPY assets/cm/books ./assets/cm/books
 COPY assets/cm/personalities ./assets/cm/personalities
 COPY assets/cm/*King*.exe ./assets/cm/
+COPY assets/clockTimes.kingWCR.json assets/clockTimes.king350.dev.json ./assets/
 COPY assets/personalities.cfg ./assets/personalities.cfg
 COPY assets/tools ./assets/tools
 
@@ -18,4 +19,4 @@ RUN chmod +x ./scripts/*.sh
 RUN mkdir -p /build/dist
 RUN mkdir -p /build/logs
 
-CMD ["bash", "./scripts/build-all.sh"]
+CMD ["bash", "./scripts/build-kingwcr.sh"]

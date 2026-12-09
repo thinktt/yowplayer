@@ -58,7 +58,7 @@ func GetMove(settings Settings) (MoveData, error) {
 
 	var cmd *exec.Cmd
 	if isWsl {
-		cmd = exec.Command("./TheKing350.exe")
+		cmd = exec.Command("./TheKing.exe")
 	} else {
 		cmd = exec.Command("wine", "enginewrap.exe")
 	}

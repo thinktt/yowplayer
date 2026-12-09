@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e
 
+if [ ! -f assets/cm/TheKing350.exe ]; then
+  echo "Missing assets/cm/TheKing350.exe. Run task import:cm first." >&2
+  exit 1
+fi
+
 echo "=== Building BIN books ==="
 bash ./scripts/books2bin.sh
 echo "Book bin folder hash check, valid and actual:"
@@ -14,18 +19,13 @@ echo "personalities.json hash check, valid and actual:"
 echo "17e79cab47a4938f1428e2185002a20c"
 md5sum dist/personalities.json
 
-if [ -f assets/cm/KingWCR.exe ]; then
-  echo "=== Installing KingWCR ==="
-  if cp assets/cm/KingWCR.exe dist/TheKing350.exe; then
-    echo "KingWCR hash check, valid and actual:"
-    echo "b78de5f7a09ca216d91c96e988c5d7d1"
-    md5sum dist/TheKing350.exe
-    exit 0
-  fi
-fi
-
 echo "=== King Check ==="
 ./assets/tools/pks ./assets/cm/ ./dist/
-echo "king hash check, valid and actual:"
+mv dist/TheKing350.exe dist/TheKing.exe
+echo "King350 hash check, valid and actual:"
 echo "d858f0015870c458431ce79175d127de"
-md5sum dist/TheKing350.exe
+md5sum dist/TheKing.exe
+
+mkdir -p dist/calibrations
+cp assets/clockTimes.king350.dev.json dist/calibrations/clockTimes.json
+printf '%s\n' King350 > dist/king_version
