@@ -86,6 +86,8 @@ func GetMove(settings Settings) (MoveData, error) {
 		stopEngine(engine, cmd, log)
 	}()
 
+	// applyRandomSetting allows external settings to override
+	// a cmp's randomness, useful for some testing purposes
 	applyRandomSetting(&settings)
 
 	// log all the cmpVals with keys
@@ -281,11 +283,14 @@ func forwardUserCommands(engine io.WriteCloser) {
 }
 
 func applyRandomSetting(settings *Settings) {
+	if settings.RandomIsOff {
+		settings.CmpVals.Rnd = "0"
+		log.Info("randomIsOff is set, setting cmp rnd val to 0")
+		return
+	}
+
 	if settings.RandomOverride != nil {
 		settings.CmpVals.Rnd = strconv.Itoa(*settings.RandomOverride)
 		log.WithField("randomOverride", *settings.RandomOverride).Info("using random override")
-	} else if settings.RandomIsOff {
-		settings.CmpVals.Rnd = "0"
-		log.Info("randomIsOff is set, setting cmp rnd val to 0")
 	}
 }

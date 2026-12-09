@@ -13,7 +13,8 @@ func TestApplyRandomSetting(t *testing.T) {
 		{`{}`, "50"},
 		{`{"randomIsOff":true}`, "0"},
 		{`{"randomOverride":0}`, "0"},
-		{`{"randomIsOff":true,"randomOverride":25}`, "25"},
+		{`{"randomOverride":25}`, "25"},
+		{`{"randomIsOff":true,"randomOverride":25}`, "0"},
 	} {
 		var settings Settings
 		if err := json.Unmarshal([]byte(test.request), &settings); err != nil {
