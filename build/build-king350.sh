@@ -30,5 +30,5 @@ mkdir -p dist/calibrations
 cp assets/clockTimes.king350.dev.json dist/calibrations/clockTimes.json
 mkdir -p dist/king350-calibration
 cp scripts/king350-calibration/*.js scripts/king350-calibration/fixtures.json dist/king350-calibration/
-echo "After building the image, run task calibrate:king350 on the machine that will run the worker."
+echo "Build the image and deployment, then run task calibrate:king350 on the worker host."
 printf '%s\n' King350 > dist/king_version

@@ -94,7 +94,7 @@ Most important tasks:
 - `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
 - `import:kingwcr` - import the KingWCR binary from `KINGWCR_PATH`
 - `build:dist` - build `dist/` with KingWCR and its Work Clock calibration
-- `build:image` - builds `zen:5000/yowking:latest`
+- `build:image` - builds KingWCR as `zen:5000/yowking:latest` and `yowking:kingWCT`
 - `deploy:dev` - starts one worker from `deploy/compose.dev.yaml`
 - `deploy:dev:down` - stops the dev worker
 - `dexi` - rebuild binaries/image and run dev worker attached (interactive logs)
@@ -136,20 +136,31 @@ systems with different CPU speeds. This repository does not publish KingWCR.
 If you don't have KingWCR, you can build the worker with the legacy engine from
 Chessmaster 11. Run the calibration on the machine that will run the worker.
 
-The calibrator uses `kingctl` and the historical Yowbot positions and search IDs.
-It runs one search at a time in one container by default. Each concurrent search
-is pinned to its own physical core, using up to two threads on that core. Use
-`CAL_WORKERS=4 task calibrate:king350` to use four cores or
-`CAL_WORKERS=all task calibrate:king350` to use every core Docker exposes.
-Calibration can take a while and needs no running workers or NATS server. The
-deploy task mounts the generated `calibrations/king350/clockTimes.json` read-only.
+The King350 image is tagged `zen:5000/yowking:latest` and `yowking:king350`.
+`task build:deployment:king350` uses the `yowking:king350` tag and saves a Compose
+file under `calibrations/king350/` with
+one worker pinned to one physical core by default. Use
+`WORKERS=4 task build:deployment:king350` for four workers or
+`WORKERS=all task build:deployment:king350` for every physical core Docker exposes.
+
+Calibration uses `kingctl` and the historical Yowbot positions and search IDs.
+It runs the same Compose services concurrently, with one search at a time in
+each container. It needs no running workers or NATS server and can take a while.
+The deployment mounts each worker's generated `clockTimes.json` read-only from
+that worker's subdirectory under `calibrations/king350/`.
+
+The optional turbo tasks use `sudo` to set a host-wide Linux CPU policy and save
+it in a systemd service. Use the same setting during calibration and deployment.
+`task turbo:on:king350` enables turbo again and saves that setting for boot.
 
 ### Alternate Task Flow
 
 ```bash
 task import:cm
 task build:dist:king350
-task build:image
+task build:image:king350
+task turbo:off:king350       # Optional, persists across reboots
+task build:deployment:king350
 task calibrate:king350
 task deploy:king350
 ```

@@ -6,6 +6,7 @@ dotenv:
 vars:
   DEPS_IMAGE: "yowdeps"
   MAIN_IMAGE_LOCAL: "zen:5000/yowking:latest"
+  KING350_IMAGE: "yowking:king350"
 
 tasks:
   import:yeoldwiz:
@@ -56,11 +57,9 @@ tasks:
         vars: { BUILD_SCRIPT: build-kingwcr.sh }
 
   build:image:
-    desc: Step 4 - Build the main yowking container image
+    desc: Step 4 - Build the KingWCR image and tag it as latest and yowking:kingWCT
     cmds:
-      - docker rm yowking || true
-      - docker image rm {{.MAIN_IMAGE_LOCAL}} || true
-      - docker build -t {{.MAIN_IMAGE_LOCAL}} .
+      - sh build/build-image.sh KingWCR "{{.MAIN_IMAGE_LOCAL}}" yowking:kingWCT
 
   deploy:
     desc: Step 5 - Deploy one dev worker (only one for now)
@@ -73,15 +72,35 @@ tasks:
       - task: build:dist:engine
         vars: { BUILD_SCRIPT: build-king350.sh }
 
-  calibrate:king350:
-    desc: Measure King350 clocks on pinned cores and save them under calibrations/king350/
+  build:image:king350:
+    desc: Build the King350 image and tag it as latest and yowking:king350
     cmds:
-      - sh build/king350-calibration/calibrate.sh "{{.MAIN_IMAGE_LOCAL}}"
+      - sh build/build-image.sh King350 "{{.MAIN_IMAGE_LOCAL}}" "{{.KING350_IMAGE}}"
+
+  turbo:off:king350:
+    desc: Disable CPU turbo on this Linux host now and at boot
+    cmds:
+      - sudo sh build/king350-calibration/turbo.sh off
+
+  turbo:on:king350:
+    desc: Enable CPU turbo on this Linux host now and at boot
+    cmds:
+      - sudo sh build/king350-calibration/turbo.sh on
+
+  build:deployment:king350:
+    desc: Generate pinned King350 Compose (WORKERS=N or WORKERS=all, default 1)
+    cmds:
+      - sh build/king350-calibration/build-deployment.sh "{{.KING350_IMAGE}}"
+
+  calibrate:king350:
+    desc: Calibrate each King350 worker in the generated deployment
+    cmds:
+      - sh build/king350-calibration/calibrate.sh
 
   deploy:king350:
-    desc: Deploy the King350 worker with this host's calibration
+    desc: Deploy the pinned King350 workers with their calibrated clocks
     cmds:
-      - sh build/king350-calibration/deploy.sh "{{.MAIN_IMAGE_LOCAL}}"
+      - sh build/king350-calibration/deploy.sh
 
   build:dist:engine:
     internal: true

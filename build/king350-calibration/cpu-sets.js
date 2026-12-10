@@ -7,7 +7,7 @@ function parseCpuList(list) {
   })
 }
 
-function selectCpuSets(requested = process.env.CAL_WORKERS ?? '1') {
+function selectCpuSets(requested = process.env.WORKERS ?? '1') {
   const status = readFileSync('/proc/self/status', 'utf8')
   const cpuList = status.match(/^Cpus_allowed_list:\s*([\d,-]+)/m)
   if (!cpuList) throw new Error('Could not read the CPUs available to Docker')
@@ -35,10 +35,10 @@ function selectCpuSets(requested = process.env.CAL_WORKERS ?? '1') {
 
   const count = requested === 'all' ? sets.length : Number(requested)
   if (!Number.isSafeInteger(count) || count < 1) {
-    throw new Error('CAL_WORKERS must be a positive integer or all')
+    throw new Error('WORKERS must be a positive integer or all')
   }
   if (count > sets.length) {
-    throw new Error(`CAL_WORKERS=${count} exceeds the ${sets.length} CPU sets available to Docker`)
+    throw new Error(`WORKERS=${count} exceeds the ${sets.length} CPU sets available to Docker`)
   }
   return sets.sort((a, b) => b.length - a.length).slice(0, count).map(cpus => cpus.join(','))
 }

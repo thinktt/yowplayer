@@ -8,7 +8,7 @@ RUN wineboot --init
 
 COPY dist /opt/yowking/
 WORKDIR /opt/yowking
-RUN if [ -d king350-calibration ]; then apk add --no-cache nodejs util-linux-misc; fi
+RUN if [ -d king350-calibration ]; then apk add --no-cache nodejs; fi
 
 ENV ENG_CMD="/usr/bin/wine enginewrap.exe"
 ENV GIN_MODE=release
