@@ -16,7 +16,7 @@ import (
 
 func main() {
 	shouldPostInput := os.Getenv("SHOULD_POST_INPUT")
-	cmd := exec.Command("./TheKing350.exe")
+	cmd := exec.Command("./TheKing.exe")
 
 	var stdoutBuf, stderrBuf bytes.Buffer
 	cmd.Stdout = io.MultiWriter(os.Stdout, &stdoutBuf)

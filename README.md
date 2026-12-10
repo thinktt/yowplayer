@@ -25,7 +25,8 @@ The runtime `dist/` folder contains:
 - `dist/kingworker` (Linux worker binary)
 - `dist/enginewrap.exe` (Wine-side wrapper for engine IO)
 - `dist/kingctl` (local CLI for engine/book testing)
-- `dist/TheKing350.exe` (King engine)
+- `dist/TheKing.exe` (KingWCR engine)
+- `dist/king_version` (engine name)
 - `dist/books/*.bin` (Polyglot-style opening book artifacts)
 - `dist/fixtures/*.json` (book/position test fixtures)
 - `dist/personalities.json` (personality metadata/settings)
@@ -52,10 +53,12 @@ Minimum values you are likely to need:
 
 ```bash
 CM_DIR=/path/to/Chessmaster/install
+KINGWCR_PATH=/path/to/KingWCR.exe
 NATS_TOKEN=your-dev-nats-token
 ```
 
 `CM_DIR` is used by `import:cm`.
+`KINGWCR_PATH` is used by `import:kingwcr`.
 `NATS_TOKEN` is used by the dev worker compose task.
 
 ## Top-Level Workflow
@@ -63,14 +66,16 @@ NATS_TOKEN=your-dev-nats-token
 Current top-level steps:
 
 1. Import Chessmaster assets
-2. Build `dist/`
-3. Build the main worker image
-4.  deploy one dev worker (Optional / for dev work flow)
+2. Import KingWCR
+3. Build `dist/`
+4. Build the main worker image
+5. Deploy one dev worker (optional)
 
 Tasks:
 
 ```bash
 task import:cm
+task import:kingwcr
 task build:dist
 task build:image
 task deploy        # deploys one dev worker for now
@@ -87,7 +92,8 @@ task --list --sort none
 Most important tasks:
 
 - `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
-- `build:dist` - builds dependency artifacts + worker binaries into `dist/`
+- `import:kingwcr` - import the KingWCR binary from `KINGWCR_PATH`
+- `build:dist` - build `dist/` with KingWCR and its Work Clock calibration
 - `build:image` - builds `zen:5000/yowking:latest`
 - `deploy:dev` - starts one worker from `deploy/compose.dev.yaml`
 - `deploy:dev:down` - stops the dev worker
