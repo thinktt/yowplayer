@@ -28,5 +28,6 @@ md5sum dist/TheKing.exe
 
 mkdir -p dist/calibrations
 cp assets/clockTimes.king350.dev.json dist/calibrations/clockTimes.json
-echo "Calibrate dist/calibrations/clockTimes.json for the machine that will run the worker."
+cp -r scripts/king350-calibration dist/
+echo "After building the image, run task calibrate:king350 on the machine that will run the worker."
 printf '%s\n' King350 > dist/king_version

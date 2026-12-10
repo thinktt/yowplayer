@@ -133,7 +133,23 @@ The default build uses KingWCR, a patched version of The King. Its Work Clock
 measures search work instead of elapsed time, allowing consistent play across
 systems with different CPU speeds. This repository does not publish KingWCR.
 
-If you don't have KingWCR, run `task import:cm` and then `task build:dist:king350`
-to build the worker with the legacy engine from Chessmaster 11. Calibrate the
-clock values in `assets/clockTimes.king350.dev.json` for the machine that will run
-the worker.
+If you don't have KingWCR, you can build the worker with the legacy engine from
+Chessmaster 11. Run the calibration on the machine that will run the worker.
+
+The calibrator uses `kingctl` and the historical Yowbot positions and search IDs.
+It runs one search at a time in one container by default. Each concurrent search
+is pinned to its own physical core, using up to two threads on that core. Use
+`CAL_WORKERS=4 task calibrate:king350` to use four cores or
+`CAL_WORKERS=all task calibrate:king350` to use every core Docker exposes.
+Calibration can take a while and needs no running workers or NATS server. The
+deploy task mounts the generated `calibrations/king350/clockTimes.json` read-only.
+
+### Alternate Task Flow
+
+```bash
+task import:cm
+task build:dist:king350
+task build:image
+task calibrate:king350
+task deploy:king350
+```

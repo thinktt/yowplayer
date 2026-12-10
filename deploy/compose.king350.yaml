@@ -1,0 +1,9 @@
+services:
+  yowking-dev:
+    volumes:
+      - type: bind
+        source: ../calibrations/king350/clockTimes.json
+        target: /opt/yowking/calibrations/clockTimes.json
+        read_only: true
+        bind:
+          create_host_path: false

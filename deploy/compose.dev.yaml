@@ -7,16 +7,10 @@ services:
       - NATS_URL=nats:4222
       - SHOULD_LOG_ENGINE=${SHOULD_LOG_ENGINE}
       - SHOULD_POST_INPUT=${SHOULD_POST_INPUT}
-    volumes:
-      - cal45:/opt/yowking/calibrations
     networks:
       - yow
     restart: unless-stopped
 
 networks:
   yow:
-    external: true
-
-volumes:
-  cal45:
     external: true

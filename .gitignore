@@ -5,5 +5,6 @@ creds
 node_modules
 /assets/cm/*
 deploy/compose.yowking.yaml
+/calibrations/king350/
 /assets/tools/pks
 /assets/personalities.cfg
