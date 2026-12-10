@@ -76,43 +76,12 @@ tasks:
   calibrate:king350:
     desc: Measure King350 clocks on pinned cores and save them under calibrations/king350/
     cmds:
-      - |
-        set -e
-        cpu_sets=$(docker run --rm --network none -e CAL_WORKERS="${CAL_WORKERS:-1}" --entrypoint sh {{.MAIN_IMAGE_LOCAL}} -ec '
-          if [ "$(cat king_version 2>/dev/null)" != King350 ] || [ ! -f king350-calibration/cpu-sets.js ]; then
-            echo "Run task build:dist:king350 and task build:image first." >&2
-            exit 1
-          fi
-          exec node king350-calibration/cpu-sets.js
-        ')
-        cpu_list=$(printf '%s' "$cpu_sets" | tr ':' ',')
-        echo "Calibrating King350 on CPU sets $cpu_sets"
-        mkdir -p calibrations/king350
-        output=$(mktemp calibrations/king350/.clockTimes.XXXXXX)
-        trap 'rm -f "$output"' EXIT
-        docker run --rm --init --network none --cpuset-cpus "$cpu_list" \
-          --entrypoint node {{.MAIN_IMAGE_LOCAL}} king350-calibration/docalibrate.js "$cpu_sets" > "$output"
-        mv "$output" calibrations/king350/clockTimes.json
+      - sh build/king350-calibration/calibrate.sh "{{.MAIN_IMAGE_LOCAL}}"
 
   deploy:king350:
     desc: Deploy the King350 worker with this host's calibration
-    preconditions:
-      - sh: test -s calibrations/king350/clockTimes.json
-        msg: Run task calibrate:king350 first to create calibrations/king350/clockTimes.json
     cmds:
-      - task: check:king350-image
-      - docker compose --env-file .env -f deploy/compose.dev.yaml -f deploy/compose.king350.yaml up -d
-
-  check:king350-image:
-    internal: true
-    cmds:
-      - |
-        docker run --rm --network none --entrypoint sh {{.MAIN_IMAGE_LOCAL}} -ec '
-          if [ "$(cat king_version 2>/dev/null)" != King350 ]; then
-            echo "Run task build:dist:king350 and task build:image first." >&2
-            exit 1
-          fi
-        '
+      - sh build/king350-calibration/deploy.sh "{{.MAIN_IMAGE_LOCAL}}"
 
   build:dist:engine:
     internal: true

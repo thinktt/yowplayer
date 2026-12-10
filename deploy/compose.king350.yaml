@@ -1,5 +1,6 @@
 services:
   yowking-dev:
+    image: ${KING350_IMAGE:-zen:5000/yowking:latest}
     volumes:
       - type: bind
         source: ../calibrations/king350/clockTimes.json
