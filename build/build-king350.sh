@@ -29,6 +29,7 @@ md5sum dist/TheKing.exe
 mkdir -p dist/calibrations
 cp assets/clockTimes.king350.dev.json dist/calibrations/clockTimes.json
 mkdir -p dist/king350-calibration
-cp scripts/king350-calibration/*.js scripts/king350-calibration/fixtures.json dist/king350-calibration/
+cp scripts/king350-calibration/*.js scripts/king350-calibration/*.mjs \
+  scripts/king350-calibration/fixtures.json dist/king350-calibration/
 echo "Build the image and deployment, then run task calibrate:king350 on the worker host."
 printf '%s\n' King350 > dist/king_version
