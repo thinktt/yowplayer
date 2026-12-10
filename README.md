@@ -126,3 +126,14 @@ Notes:
 
 - `deploy/compose.yowking.yaml` is a generated compose file for the production server.
 - `deploy/compose.dev.yaml` is the simple single-worker dev compose file.
+
+## KingWCR and the Legacy Build
+
+The default build uses KingWCR, a patched version of The King. Its Work Clock
+measures search work instead of elapsed time, allowing consistent play across
+systems with different CPU speeds. This repository does not publish KingWCR.
+
+If you don't have KingWCR, run `task import:cm` and then `task build:dist:king350`
+to build the worker with the legacy engine from Chessmaster 11. Calibrate the
+clock values in `assets/clockTimes.king350.dev.json` for the machine that will run
+the worker.
