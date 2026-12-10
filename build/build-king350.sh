@@ -27,6 +27,6 @@ echo "d858f0015870c458431ce79175d127de"
 md5sum dist/TheKing.exe
 
 mkdir -p dist/calibrations
-# Calibrate these clock values for the machine that will run the worker
 cp assets/clockTimes.king350.dev.json dist/calibrations/clockTimes.json
+echo "Calibrate dist/calibrations/clockTimes.json for the machine that will run the worker."
 printf '%s\n' King350 > dist/king_version
