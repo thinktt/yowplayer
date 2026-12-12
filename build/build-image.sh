@@ -15,4 +15,4 @@ if [ "$(cat dist/king_version 2>/dev/null)" != "$engine" ]; then
   exit 1
 fi
 
-docker build -t "$latest_tag" -t "$engine_tag" .
+docker build -t "$latest_tag" -t "$engine_tag" -t "${engine_tag##*/}" .

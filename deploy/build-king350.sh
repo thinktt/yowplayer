@@ -2,7 +2,7 @@
 set -eu
 
 image=${1:?Supply the King350 image name}
-CDPATH= cd -- "$(dirname -- "$0")/../.."
+CDPATH= cd -- "$(dirname -- "$0")"
 
 cpu_sets=$(docker run --rm --network none -e WORKERS="${WORKERS:-1}" \
   --entrypoint sh "$image" -ec '
@@ -13,9 +13,8 @@ cpu_sets=$(docker run --rm --network none -e WORKERS="${WORKERS:-1}" \
     exec node king350-calibration/cpu-sets.js
   ')
 
-mkdir -p calibrations/king350
-compose_file=calibrations/king350/compose.yaml
-output=$(mktemp calibrations/king350/.compose.XXXXXX)
+compose_file=compose.king350.yaml
+output=$(mktemp .compose.king350.XXXXXX)
 trap 'rm -f "$output"' EXIT
 {
   printf 'services:\n'
@@ -26,4 +25,4 @@ trap 'rm -f "$output"' EXIT
 } > "$output"
 docker compose -f "$output" config --quiet
 mv "$output" "$compose_file"
-echo "Saved $compose_file for CPU sets $cpu_sets"
+echo "Saved deploy/$compose_file for CPU sets $cpu_sets"

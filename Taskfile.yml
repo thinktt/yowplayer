@@ -6,7 +6,8 @@ dotenv:
 vars:
   DEPS_IMAGE: "yowdeps"
   MAIN_IMAGE_LOCAL: "zen:5000/yowking:latest"
-  KING350_IMAGE: "yowking:king350"
+  KINGWCR_IMAGE: "zen:5000/yowking:kingWCR"
+  KING350_IMAGE: "zen:5000/yowking:king350"
 
 tasks:
   import:yeoldwiz:
@@ -57,14 +58,22 @@ tasks:
         vars: { BUILD_SCRIPT: build-kingwcr.sh }
 
   build:image:
-    desc: Step 4 - Build the KingWCR image and tag it as latest and yowking:kingWCT
+    desc: Step 4 - Build the KingWCR image and tag it as latest and kingWCR
     cmds:
-      - sh build/build-image.sh KingWCR "{{.MAIN_IMAGE_LOCAL}}" yowking:kingWCT
+      - sh build/build-image.sh KingWCR "{{.MAIN_IMAGE_LOCAL}}" "{{.KINGWCR_IMAGE}}"
+
+  build:deployment:
+    desc: Step 5 - Generate KingWCR Compose (WORKERS=N or WORKERS=all, default 1)
+    cmds:
+      - sh deploy/build-kingwcr.sh "{{.KINGWCR_IMAGE}}"
 
   deploy:
-    desc: Step 5 - Deploy one dev worker (only one for now)
+    desc: Step 6 - Deploy the KingWCR workers
+    preconditions:
+      - sh: test -s deploy/compose.kingwcr.yaml
+        msg: Run task build:deployment first.
     cmds:
-      - task deploy:dev
+      - docker compose --env-file .env -f deploy/compose.kingwcr.yaml up -d --remove-orphans
 
   build:dist:king350:
     desc: Build dist/ with King350 and its dev calibration
@@ -90,7 +99,7 @@ tasks:
   build:deployment:king350:
     desc: Generate pinned King350 Compose (WORKERS=N or WORKERS=all, default 1)
     cmds:
-      - sh build/king350-calibration/build-deployment.sh "{{.KING350_IMAGE}}"
+      - sh deploy/build-king350.sh "{{.KING350_IMAGE}}"
 
   calibrate:king350:
     desc: Calibrate each King350 worker in the generated deployment
@@ -158,13 +167,13 @@ tasks:
   clean:compose:
     desc: Remove generated compose files
     cmds:
-      - rm -f deploy/compose.yowking.yaml
+      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
 
   clean:dist:
     desc: Remove root dist/ and generated compose files
     cmds:
       - rm -rf dist
-      - rm -f deploy/compose.yowking.yaml
+      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
 
   clean:cm:
     desc: Remove imported Chessmaster assets (assets/cm)

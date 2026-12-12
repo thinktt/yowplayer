@@ -69,7 +69,8 @@ Current top-level steps:
 2. Import KingWCR
 3. Build `dist/`
 4. Build the main worker image
-5. Deploy one dev worker (optional)
+5. Build the deployment
+6. Deploy the workers (optional)
 
 Tasks:
 
@@ -78,7 +79,8 @@ task import:cm
 task import:kingwcr
 task build:dist
 task build:image
-task deploy        # deploys one dev worker for now
+task build:deployment
+task deploy
 ```
 
 ## Task Summary
@@ -94,7 +96,9 @@ Most important tasks:
 - `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
 - `import:kingwcr` - import the KingWCR binary from `KINGWCR_PATH`
 - `build:dist` - build `dist/` with KingWCR and its Work Clock calibration
-- `build:image` - builds KingWCR as `zen:5000/yowking:latest` and `yowking:kingWCT`
+- `build:image` - tags KingWCR as `zen:5000/yowking:latest` and `zen:5000/yowking:kingWCR`
+- `build:deployment` - writes `deploy/compose.kingwcr.yaml`. Use `WORKERS=4` for four workers or `WORKERS=all` for one worker per logical CPU available to Docker. The default is one worker.
+- `deploy` - starts the generated KingWCR deployment
 - `deploy:dev` - starts one worker from `deploy/compose.dev.yaml`
 - `deploy:dev:down` - stops the dev worker
 - `dexi` - rebuild binaries/image and run dev worker attached (interactive logs)
@@ -124,7 +128,6 @@ Notes:
 
 ## Notes
 
-- `deploy/compose.yowking.yaml` is a generated compose file for the production server.
 - `deploy/compose.dev.yaml` is the simple single-worker dev compose file.
 
 ## KingWCR and the Legacy Build
@@ -134,7 +137,7 @@ measures search work instead of elapsed time, allowing consistent play across
 systems with different CPU speeds. This repository does not publish KingWCR.
 
 If you don't have KingWCR, you can build the worker with the legacy engine from
-Chessmaster 11 with the following task.
+Chessmaster 11 with these tasks.
 
 ```bash
 task import:cm
@@ -145,5 +148,10 @@ task build:deployment:king350
 task calibrate:king350
 task deploy:king350
 ```
+
+`build:deployment:king350` writes `deploy/compose.king350.yaml`. It uses the same
+`WORKERS` setting and pins each worker to a physical core. Calibration saves each
+worker’s clocks under `calibrations/king350/`. Both deployment flows use the
+external `yow` network and read `NATS_TOKEN` from the root `.env` file.
 
 For more on how YOW calibrated the personalities, see [the calibration history](history.md).

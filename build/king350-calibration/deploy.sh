@@ -4,7 +4,7 @@ set -eu
 CDPATH= cd -- "$(dirname -- "$0")/../.."
 
 deployment_dir=calibrations/king350
-compose_file=$deployment_dir/compose.yaml
+compose_file=deploy/compose.king350.yaml
 if [ ! -s "$compose_file" ]; then
   echo "Run task build:deployment:king350 first." >&2
   exit 1
@@ -56,7 +56,7 @@ for service in $services; do
     <<: *worker
     volumes:
       - type: bind
-        source: ./$service/clockTimes.json
+        source: ../$deployment_dir/$service/clockTimes.json
         target: /opt/yowking/calibrations/clockTimes.json
         read_only: true
         bind:

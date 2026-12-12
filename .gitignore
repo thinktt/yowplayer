@@ -4,7 +4,8 @@ certs
 creds
 node_modules
 /assets/cm/*
-deploy/compose.yowking.yaml
+/deploy/compose.kingwcr.yaml
+/deploy/compose.king350.yaml
 /calibrations/king350/
 /assets/tools/pks
 /assets/personalities.cfg

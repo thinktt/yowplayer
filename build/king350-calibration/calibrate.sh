@@ -4,12 +4,13 @@ set -eu
 CDPATH= cd -- "$(dirname -- "$0")/../.."
 
 deployment_dir=calibrations/king350
-compose_file=$deployment_dir/compose.yaml
+compose_file=deploy/compose.king350.yaml
 if [ ! -s "$compose_file" ]; then
   echo "Run task build:deployment:king350 first." >&2
   exit 1
 fi
 
+mkdir -p "$deployment_dir"
 output=$(mktemp -d "$deployment_dir/.calibration.XXXXXX")
 project=yowking-king350-calibration-$$
 cp "$compose_file" "$output/compose.yaml"
