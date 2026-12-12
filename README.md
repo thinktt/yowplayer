@@ -134,26 +134,7 @@ measures search work instead of elapsed time, allowing consistent play across
 systems with different CPU speeds. This repository does not publish KingWCR.
 
 If you don't have KingWCR, you can build the worker with the legacy engine from
-Chessmaster 11. Run the calibration on the machine that will run the worker.
-
-The King350 image is tagged `zen:5000/yowking:latest` and `yowking:king350`.
-`task build:deployment:king350` uses the `yowking:king350` tag and saves a Compose
-file under `calibrations/king350/` with
-one worker pinned to one physical core by default. Use
-`WORKERS=4 task build:deployment:king350` for four workers or
-`WORKERS=all task build:deployment:king350` for every physical core Docker exposes.
-
-Calibration uses `kingctl` and the historical Yowbot positions and search IDs.
-It runs the same Compose services concurrently, with one search at a time in
-each container. It needs no running workers or NATS server and can take a while.
-The deployment mounts each worker's generated `clockTimes.json` read-only from
-that worker's subdirectory under `calibrations/king350/`.
-
-The optional turbo tasks use `sudo` to set a host-wide Linux CPU policy and save
-it in a systemd service. Use the same setting during calibration and deployment.
-`task turbo:on:king350` enables turbo again and saves that setting for boot.
-
-### Alternate Task Flow
+Chessmaster 11 with the following task.
 
 ```bash
 task import:cm
@@ -164,3 +145,5 @@ task build:deployment:king350
 task calibrate:king350
 task deploy:king350
 ```
+
+For more on how YOW calibrated the personalities, see [the calibration history](history.md).
