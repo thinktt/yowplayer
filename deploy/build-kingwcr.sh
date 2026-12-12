@@ -23,7 +23,9 @@ trap 'rm -f "$output"' EXIT
   cat <<'YAML'
   environment:
     NATS_TOKEN: ${NATS_TOKEN:-}
-    NATS_URL: nats:4222
+    NATS_URL: ${NATS_URL:-nats:4222}
+    WORKER_TAG: ${WORKER_TAG:-}
+    ENGINE_MOVE_TIMEOUT: ${ENGINE_MOVE_TIMEOUT:-}
     SHOULD_LOG_ENGINE: ${SHOULD_LOG_ENGINE:-}
     SHOULD_POST_INPUT: ${SHOULD_POST_INPUT:-}
   pids_limit: 8192

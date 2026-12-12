@@ -4,7 +4,7 @@ set -eu
 CDPATH= cd -- "$(dirname -- "$0")/../.."
 
 deployment_dir=calibrations/king350
-compose_file=deploy/compose.king350.yaml
+compose_file=deploy/compose.king350.calibrate.yaml
 if [ ! -s "$compose_file" ]; then
   echo "Run task build:deployment:king350 first." >&2
   exit 1
@@ -13,10 +13,9 @@ fi
 mkdir -p "$deployment_dir"
 output=$(mktemp -d "$deployment_dir/.calibration.XXXXXX")
 project=yowking-king350-calibration-$$
-cp "$compose_file" "$output/compose.yaml"
 
 compose() {
-  docker compose -p "$project" -f "$output/compose.yaml" -f "$output/compose.calibrate.yaml" "$@"
+  docker compose -p "$project" -f "$compose_file" "$@"
 }
 
 cleanup() {
@@ -27,13 +26,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-services=$(docker compose -f "$output/compose.yaml" config --services)
-{
-  printf 'services:\n'
-  for service in $services; do
-    printf '  %s:\n    network_mode: none\n' "$service"
-  done
-} > "$output/compose.calibrate.yaml"
+services=$(compose config --services)
 
 pids=
 for service in $services; do

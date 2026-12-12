@@ -6,6 +6,7 @@ node_modules
 /assets/cm/*
 /deploy/compose.kingwcr.yaml
 /deploy/compose.king350.yaml
+/deploy/compose.king350.calibrate.yaml
 /calibrations/king350/
 /assets/tools/pks
 /assets/personalities.cfg

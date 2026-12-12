@@ -97,7 +97,7 @@ tasks:
       - sudo sh build/king350-calibration/turbo.sh on
 
   build:deployment:king350:
-    desc: Generate pinned King350 Compose (WORKERS=N or WORKERS=all, default 1)
+    desc: Generate pinned King350 deployment and calibration Compose files (WORKERS=N or WORKERS=all, default 1)
     cmds:
       - sh deploy/build-king350.sh "{{.KING350_IMAGE}}"
 
@@ -125,16 +125,30 @@ tasks:
 
   dexi:
     desc: For dev workflow, rebuild go binaries, rebuild container, run interactively
-    deps: [gobuild, build:image]
     cmds:
-       - docker compose --env-file .env -f deploy/compose.dev.yaml up --force-recreate yowking-dev
+      - task: build:dev
+      - docker compose --env-file .env -f deploy/compose.dev.yaml up --force-recreate yowking-dev
 
   din:
     desc: Similar to dexi but shell into the container for troubleshooting
-    deps: [gobuild, build:image]
     cmds:
+      - task: build:dev
       - docker compose --env-file .env -f deploy/compose.dev.yaml up -d --force-recreate yowking-dev
       - docker exec -it yowking-dev ash
+
+  build:dev:
+    internal: true
+    cmds:
+      - |
+        case "$(cat dist/king_version 2>/dev/null)" in
+          KingWCR) image_task=build:image ;;
+          King350) image_task=build:image:king350 ;;
+          *)
+            echo "Run task build:dist or task build:dist:king350 first." >&2
+            exit 1
+            ;;
+        esac
+        task gobuild && task "$image_task"
 
   gobuild:
     desc: Build enginewrap and kingworker binaries into dist/
@@ -167,13 +181,13 @@ tasks:
   clean:compose:
     desc: Remove generated compose files
     cmds:
-      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
+      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml deploy/compose.king350.calibrate.yaml
 
   clean:dist:
     desc: Remove root dist/ and generated compose files
     cmds:
       - rm -rf dist
-      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
+      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml deploy/compose.king350.calibrate.yaml
 
   clean:cm:
     desc: Remove imported Chessmaster assets (assets/cm)

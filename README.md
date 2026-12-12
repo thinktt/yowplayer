@@ -34,16 +34,12 @@ The runtime `dist/` folder contains:
 
 ## Prerequisites
 
-- Docker
-- Task (`task`) CLI
+- Docker with the Compose v2 plugin (`docker compose`)
+- Standalone [Go Task binary](https://github.com/go-task/task/releases) (`task`)
 - Go (for local `gobuild` / `build:dist` steps)
 - A local Chessmaster install (for asset import)
 
-Install Task if needed:
-
-```bash
-npm install --global @go-task/cli
-```
+The standalone Task binary runs both workflows without Node.js on the host.
 
 ## Environment
 
@@ -59,7 +55,9 @@ NATS_TOKEN=your-dev-nats-token
 
 `CM_DIR` is used by `import:cm`.
 `KINGWCR_PATH` is used by `import:kingwcr`.
-`NATS_TOKEN` is used by the dev worker compose task.
+`NATS_TOKEN` is required by the workers. Both generated deployments also read
+`NATS_URL`, `WORKER_TAG`, and `ENGINE_MOVE_TIMEOUT` from the root `.env`.
+`NATS_URL` defaults to `nats:4222`.
 
 ## Top-Level Workflow
 
@@ -149,9 +147,12 @@ task calibrate:king350
 task deploy:king350
 ```
 
-`build:deployment:king350` writes `deploy/compose.king350.yaml`. It uses the same
-`WORKERS` setting and pins each worker to a physical core. Calibration saves each
-worker’s clocks under `calibrations/king350/`. Both deployment flows use the
-external `yow` network and read `NATS_TOKEN` from the root `.env` file.
+The optional persistent turbo setting requires `sudo` and systemd on the Linux host.
+
+`build:deployment:king350` uses `WORKERS` to select one physical core per worker
+and writes two Compose files with the same image and CPU assignments.
+`deploy/compose.king350.calibrate.yaml` runs offline and saves the worker clocks
+under `calibrations/king350/`. `deploy/compose.king350.yaml` mounts those clocks
+and connects the workers to the external `yow` network.
 
 For more on how YOW calibrated the personalities, see [the calibration history](history.md).

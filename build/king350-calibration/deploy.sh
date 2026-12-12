@@ -11,7 +11,7 @@ if [ ! -s "$compose_file" ]; then
 fi
 
 compose() {
-  docker compose --env-file .env -p yowking-king350 -f "$compose_file" "$@"
+  docker compose --env-file .env -f "$compose_file" "$@"
 }
 
 services=$(compose config --services)
@@ -32,36 +32,4 @@ for image in $images; do
   '
 done
 
-override=$(mktemp "$deployment_dir/.deploy.XXXXXX")
-trap 'rm -f "$override"' EXIT
-cat > "$override" <<'YAML'
-x-worker: &worker
-  environment:
-    NATS_TOKEN: ${NATS_TOKEN}
-    NATS_URL: nats:4222
-    SHOULD_LOG_ENGINE: ${SHOULD_LOG_ENGINE:-}
-    SHOULD_POST_INPUT: ${SHOULD_POST_INPUT:-}
-  networks: [yow]
-  restart: unless-stopped
-
-networks:
-  yow:
-    external: true
-
-services:
-YAML
-for service in $services; do
-  cat >> "$override" <<YAML
-  $service:
-    <<: *worker
-    volumes:
-      - type: bind
-        source: ../$deployment_dir/$service/clockTimes.json
-        target: /opt/yowking/calibrations/clockTimes.json
-        read_only: true
-        bind:
-          create_host_path: false
-YAML
-done
-
-compose -f "$override" up -d --remove-orphans
+compose up -d --remove-orphans
