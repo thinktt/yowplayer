@@ -885,7 +885,7 @@ async function getStopMoves(cmpName, positions) {
       shouldSkipBook: true,
       pVals: cmp.out,
     }
-    let move = await engineGetMove(settings)
+    const move = await measureStopMove(settings)
     move.gameNumber = position.gameNumber
     move.gameMoveNumber = position.moveNumber
     moves.push(move)
@@ -972,7 +972,7 @@ async function runPositionsMulti(cmpName, positions, clockTime, isInStopMode) {
       showPreviousMoves: null,
       pVals: cmp.out,
     }
-    let movePromise = engineGetMove(settings)
+    const movePromise = isInStopMode ? measureStopMove(settings) : engineGetMove(settings)
     movePromises.push(movePromise)
     i++
   }
@@ -1017,6 +1017,23 @@ async function runPositionsMulti(cmpName, positions, clockTime, isInStopMode) {
   })
   const [results] = await Promise.all([Promise.all(measured), Promise.all(background)])
   return results
+}
+
+
+async function measureStopMove(settings) {
+  const maxAttempts = 3
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const move = await engineGetMove(settings)
+    if (Number.isSafeInteger(move.time) && move.time >= 0) {
+      return move
+    }
+
+    const sample = `${settings.cmpName} stop ID ${settings.stopId}: invalid elapsed time ${move.time} centiseconds`
+    if (attempt === maxAttempts) {
+      throw new Error(`${sample} after ${maxAttempts} attempts`)
+    }
+    console.error(`${sample}; retrying the probe (${attempt}/${maxAttempts})`)
+  }
 }
 
 
