@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Normalize imported Chessmaster opening books and convert them with obk2bin.exe
+# Runs in the build container and writes the converted books to dist/books
+
 cp -r /build/assets/cm/books /build/books || exit 1
 cd /build/books || exit 1
 

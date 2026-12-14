@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# Generate deploy/compose.king350.yaml with CPU-pinned King350 workers and the calibration sender
+# Live workers mount the shared clock file produced by calibration
+
 set -eu
 
 image=${1:?Supply the King350 image name}

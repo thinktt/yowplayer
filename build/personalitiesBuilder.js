@@ -1,5 +1,5 @@
-// This is a one time script for building out the personalities.json files from the 
-// personalites.cfg and the CMP files
+// Build dist/personalities.json from the imported Chessmaster CMP files
+// and the project settings in assets/personalities.cfg
 
 const fs = require('fs');
 

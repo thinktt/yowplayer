@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# Enable or disable CPU turbo on the Linux host for King350 calibration and deployment
+# Install a systemd service to reapply the chosen setting at boot
+
 set -eu
 
 case "${1:-}" in

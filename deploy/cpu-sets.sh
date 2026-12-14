@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# List the host CPU sets to pin King350 workers to, using Linux affinity and sibling topology
+# Print one colon-separated list for the King350 Compose generator
+
 set -eu
 
 awk -v workers="${WORKERS:-1}" '

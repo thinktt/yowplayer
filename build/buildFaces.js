@@ -1,3 +1,5 @@
+// Extract Chessmaster face BMPs into dist/faces
+
 // This script is currently unused
 // If you use it, use the Chessmaster 10 face assets instead of Chessmaster 11
 // Look for Data/TData/faces.idx and Data/TData/faces.dat in the CM10 install

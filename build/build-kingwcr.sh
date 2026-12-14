@@ -1,4 +1,8 @@
 #!/bin/bash
+
+# Build the books and personalities and install the imported KingWCR executable
+# and its fixed Work Clock settings in dist
+
 set -e
 
 if [ ! -f assets/cm/KingWCR.exe ]; then

@@ -1,3 +1,6 @@
+// Send calibration probes to tagged King350 workers over JetStream and match their replies
+// When run directly, clear the temporary queue for this calibration run
+
 const { randomBytes } = require('node:crypto')
 const { connect, StringCodec } = require('nats')
 

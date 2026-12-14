@@ -1,4 +1,8 @@
 #!/bin/bash
+
+# Build the books and personalities, then copy the Chessmaster 11 King350
+# executable and the bundled development clocks into dist
+
 set -e
 
 if [ ! -f assets/cm/TheKing350.exe ]; then

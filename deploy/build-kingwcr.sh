@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# Generate deploy/compose.kingwcr.yaml with the requested number of KingWCR workers
+# WORKERS=all uses one worker per logical CPU available to Docker
+
 set -eu
 
 image=${1:?Supply the KingWCR image name}

@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# Start a temporary pool of pinned King350 workers and run the Yowbot calibrator over NATS
+# Save one shared clockTimes.json after calibration and both validation runs succeed
+
 set -eu
 
 CDPATH= cd -- "$(dirname -- "$0")/.."

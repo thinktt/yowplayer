@@ -1,3 +1,5 @@
+// Load the built personality catalog and resolve names and aliases for the Yowbot calibrator
+
 const cmps = require('../personalities.json')
 
 // Map the CMP Object to an array, sort them by rating, reverse them

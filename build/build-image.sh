@@ -1,4 +1,7 @@
 #!/bin/sh
+
+# Check that dist contains the requested engine, then build and tag its Docker image
+
 set -eu
 
 engine=$1

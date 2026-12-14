@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# Check that the shared King350 clocks and the correct engine image are available
+# then start the pinned live workers with Docker Compose
+
 set -eu
 
 CDPATH= cd -- "$(dirname -- "$0")/.."

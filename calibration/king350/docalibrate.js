@@ -1,5 +1,8 @@
 #! /usr/bin/env node
 
+// Run the historical Yowbot King350 calibration against the saved positions and search IDs
+// Use cal to select clocks and test to check those clocks with or without load
+
 require('dotenv').config()
 const personalites = require('./personalities.js')
 const positions = require('./testPositions.json')
