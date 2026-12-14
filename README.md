@@ -35,6 +35,7 @@ The runtime `dist/` folder contains:
 ## Prerequisites
 
 - Docker with the Compose v2 plugin (`docker compose`)
+- A running NATS server with JetStream enabled for deployment and King350 calibration
 - Standalone [Go Task binary](https://github.com/go-task/task/releases) (`task`)
 - Go (for local `gobuild` / `build:dist` steps)
 - A local Chessmaster install (for asset import)
@@ -149,10 +150,17 @@ task deploy:king350
 
 The optional persistent turbo setting requires `sudo` and systemd on the Linux host.
 
+Run these tasks on the Linux host that will run the containers.
 `build:deployment:king350` uses `WORKERS` to select one physical core per worker
-and writes two Compose files with the same image and CPU assignments.
-`deploy/compose.king350.calibrate.yaml` runs offline and saves the worker clocks
-under `calibrations/king350/`. `deploy/compose.king350.yaml` mounts those clocks
-and connects the workers to the external `yow` network.
+and writes `deploy/compose.king350.yaml`.
+
+`calibrate:king350` uses that file to start a temporary pool of pinned workers and
+one Yowbot sender on the existing `yow` Docker network. The sender calibrates over
+NATS, then tests the clocks with and without load. Bring any live King350 workers
+down first so those CPUs are free.
+
+The run logs are under `calibrations/king350/runs/`. A successful run saves one
+shared `calibrations/king350/clockTimes.json` for `deploy:king350` to mount in every
+worker. The bundled King350 defaults come from the historical XPS run.
 
 For more on how YOW calibrated the personalities, see [the calibration history](history.md).

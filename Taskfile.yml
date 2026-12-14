@@ -80,6 +80,9 @@ tasks:
     cmds:
       - task: build:dist:engine
         vars: { BUILD_SCRIPT: build-king350.sh }
+      - mkdir -p dist/king350-calibration
+      - cp calibration/king350/*.js calibration/king350/*.json dist/king350-calibration/
+      - cp -r calibration/king350/targets dist/king350-calibration/
 
   build:image:king350:
     desc: Build the King350 image and tag it as latest and yowking:king350
@@ -89,27 +92,27 @@ tasks:
   turbo:off:king350:
     desc: Disable CPU turbo on this Linux host now and at boot
     cmds:
-      - sudo sh build/king350-calibration/turbo.sh off
+      - sudo sh deploy/turbo-king350.sh off
 
   turbo:on:king350:
     desc: Enable CPU turbo on this Linux host now and at boot
     cmds:
-      - sudo sh build/king350-calibration/turbo.sh on
+      - sudo sh deploy/turbo-king350.sh on
 
   build:deployment:king350:
-    desc: Generate pinned King350 deployment and calibration Compose files (WORKERS=N or WORKERS=all, default 1)
+    desc: Generate pinned King350 Compose (WORKERS=N or WORKERS=all, default 1)
     cmds:
       - sh deploy/build-king350.sh "{{.KING350_IMAGE}}"
 
   calibrate:king350:
-    desc: Calibrate each King350 worker in the generated deployment
+    desc: Calibrate King350 over NATS and save one clock file for this host
     cmds:
-      - sh build/king350-calibration/calibrate.sh
+      - sh calibration/calibrate-king350.sh
 
   deploy:king350:
     desc: Deploy the pinned King350 workers with their calibrated clocks
     cmds:
-      - sh build/king350-calibration/deploy.sh
+      - sh deploy/deploy-king350.sh
 
   build:dist:engine:
     internal: true
@@ -181,13 +184,13 @@ tasks:
   clean:compose:
     desc: Remove generated compose files
     cmds:
-      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml deploy/compose.king350.calibrate.yaml
+      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
 
   clean:dist:
     desc: Remove root dist/ and generated compose files
     cmds:
       - rm -rf dist
-      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml deploy/compose.king350.calibrate.yaml
+      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
 
   clean:cm:
     desc: Remove imported Chessmaster assets (assets/cm)

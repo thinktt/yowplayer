@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-CDPATH= cd -- "$(dirname -- "$0")/../.."
+CDPATH= cd -- "$(dirname -- "$0")/.."
 
 deployment_dir=calibrations/king350
 compose_file=deploy/compose.king350.yaml
@@ -14,13 +14,16 @@ compose() {
   docker compose --env-file .env -f "$compose_file" "$@"
 }
 
-services=$(compose config --services)
-for service in $services; do
-  if [ ! -s "$deployment_dir/$service/clockTimes.json" ]; then
-    echo "Run task calibrate:king350 first to create the clocks for $service." >&2
-    exit 1
-  fi
-done
+if [ ! -s "$deployment_dir/clockTimes.json" ]; then
+  echo "Run task calibrate:king350 first to create the shared clock file." >&2
+  exit 1
+fi
+
+if ! mkdir "$deployment_dir/.lock"; then
+  echo "A King350 calibration or deployment is already in progress." >&2
+  exit 1
+fi
+trap 'rmdir "$deployment_dir/.lock"' EXIT
 
 images=$(compose config --images | sort -u)
 for image in $images; do
