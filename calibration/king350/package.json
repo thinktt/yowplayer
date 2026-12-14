@@ -1,0 +1,11 @@
+{
+  "name": "king350-calibration",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "async-mutex": "0.4.0",
+    "chalk": "4.1.2",
+    "dotenv": "8.6.0",
+    "nats": "2.15.1"
+  }
+}

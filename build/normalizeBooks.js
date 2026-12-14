@@ -1,6 +1,5 @@
-// Some of the Books in CM11 are not compatible with obk2bin.exe (see tools). 
-// They can be fixed by replaceing the code at the beginnigg of the binary
-// this script does that. 
+// Fix the headers of selected Chessmaster 11 opening books before obk2bin.exe reads them
+// Writes corrected copies to fixed/ in the build container
 
 const fs = require('fs')
 

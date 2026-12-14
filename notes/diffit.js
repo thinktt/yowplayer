@@ -1,3 +1,5 @@
+// Compare two historical checksum manifests and print paths from sum1.txt whose hash is absent from sum2.txt
+
 const fs = require('fs')
 
 // Function to read a file and parse it into an object

@@ -34,16 +34,13 @@ The runtime `dist/` folder contains:
 
 ## Prerequisites
 
-- Docker
-- Task (`task`) CLI
+- Docker with the Compose v2 plugin (`docker compose`)
+- A running NATS server with JetStream enabled for deployment and King350 calibration
+- Standalone [Go Task binary](https://github.com/go-task/task/releases) (`task`)
 - Go (for local `gobuild` / `build:dist` steps)
 - A local Chessmaster install (for asset import)
 
-Install Task if needed:
-
-```bash
-npm install --global @go-task/cli
-```
+The standalone Task binary runs both workflows without Node.js on the host.
 
 ## Environment
 
@@ -59,7 +56,9 @@ NATS_TOKEN=your-dev-nats-token
 
 `CM_DIR` is used by `import:cm`.
 `KINGWCR_PATH` is used by `import:kingwcr`.
-`NATS_TOKEN` is used by the dev worker compose task.
+`NATS_TOKEN` is required by the workers. Both generated deployments also read
+`NATS_URL`, `WORKER_TAG`, and `ENGINE_MOVE_TIMEOUT` from the root `.env`.
+`NATS_URL` defaults to `nats:4222`.
 
 ## Top-Level Workflow
 
@@ -69,7 +68,8 @@ Current top-level steps:
 2. Import KingWCR
 3. Build `dist/`
 4. Build the main worker image
-5. Deploy one dev worker (optional)
+5. Build the deployment
+6. Deploy the workers (optional)
 
 Tasks:
 
@@ -78,7 +78,8 @@ task import:cm
 task import:kingwcr
 task build:dist
 task build:image
-task deploy        # deploys one dev worker for now
+task build:deployment
+task deploy
 ```
 
 ## Task Summary
@@ -94,7 +95,9 @@ Most important tasks:
 - `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
 - `import:kingwcr` - import the KingWCR binary from `KINGWCR_PATH`
 - `build:dist` - build `dist/` with KingWCR and its Work Clock calibration
-- `build:image` - builds `zen:5000/yowking:latest`
+- `build:image` - tags KingWCR as `zen:5000/yowking:latest` and `zen:5000/yowking:kingWCR`
+- `build:deployment` - writes `deploy/compose.kingwcr.yaml`. Use `WORKERS=4` for four workers or `WORKERS=all` for one worker per logical CPU available to Docker. The default is one worker.
+- `deploy` - starts the generated KingWCR deployment
 - `deploy:dev` - starts one worker from `deploy/compose.dev.yaml`
 - `deploy:dev:down` - stops the dev worker
 - `dexi` - rebuild binaries/image and run dev worker attached (interactive logs)
@@ -124,5 +127,40 @@ Notes:
 
 ## Notes
 
-- `deploy/compose.yowking.yaml` is a generated compose file for the production server.
 - `deploy/compose.dev.yaml` is the simple single-worker dev compose file.
+
+## KingWCR and the Legacy Build
+
+The default build uses KingWCR, a patched version of The King. Its Work Clock
+measures search work instead of elapsed time, allowing consistent play across
+systems with different CPU speeds. This repository does not publish KingWCR.
+
+If you don't have KingWCR, you can build the worker with the legacy engine from
+Chessmaster 11 with these tasks.
+
+```bash
+task import:cm
+task build:dist:king350
+task build:image:king350
+task turbo:off:king350       # Optional, persists across reboots
+task build:deployment:king350
+task calibrate:king350
+task deploy:king350
+```
+
+The optional persistent turbo setting requires `sudo` and systemd on the Linux host.
+
+Run these tasks on the Linux host that will run the containers.
+`build:deployment:king350` uses `WORKERS` to select one physical core per worker
+and writes `deploy/compose.king350.yaml`.
+
+`calibrate:king350` uses that file to start a temporary pool of pinned workers and
+one Yowbot sender on the existing `yow` Docker network. The sender calibrates over
+NATS, then tests the clocks with and without load. Bring any live King350 workers
+down first so those CPUs are free.
+
+The run logs are under `calibrations/king350/runs/`. A successful run saves one
+shared `calibrations/king350/clockTimes.json` for `deploy:king350` to mount in every
+worker. The bundled King350 defaults come from the historical XPS run.
+
+For more on how YOW calibrated the personalities, see [the calibration history](history.md).
