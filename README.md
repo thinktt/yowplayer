@@ -1,6 +1,6 @@
 # YowPlayer
 
-YowPlayer runs Rook as a chess worker. It gets move requests from NATS, loads the Chessmaster personality, and checks its opening book. If there’s no book move, it starts Rook, gets a move, then shuts the engine down.
+YowPlayer is the chess worker for Ye Old Wizard. It gets move requests from NATS, loads the Chessmaster personality, and checks its opening book. If there’s no book move, it starts [The Rook](https://github.com/thinktt/rook) chess engine, gets a move, then shuts the engine down.
 
 [YowAPI](https://github.com/thinktt/yowapi) owns users and games. It sends the move requests to YowPlayer and saves the replies.
 
