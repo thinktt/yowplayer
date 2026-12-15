@@ -42,9 +42,6 @@ func GetMove(settings Settings) (MoveData, error) {
 		return MoveData{}, err
 	}
 
-	// Collect any Wine helpers that exited after the previous move completed.
-	reapExitedWineChildren()
-
 	// fmt.Println(settings)
 	log = logger.WithFields(logrus.Fields{
 		"gameId": settings.GameId,
@@ -54,8 +51,7 @@ func GetMove(settings Settings) (MoveData, error) {
 
 	cmd := exec.Command("./rook")
 
-	// on cmd.Start engine launcher gets process group independent from Kingworker's
-	// if quit hangs, Kingworker can kill that group and keep running
+	// Give Rook its own process group so the worker can kill it if quit hangs
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	engine, err := cmd.StdinPipe()
@@ -210,8 +206,6 @@ func hasMove(moveData MoveData) bool {
 }
 
 func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
-	// Wine can reparent PE child processes to kingworker after its launcher exits.
-	// Finish the command first, then reap any exited children before another move starts.
 	if _, err := engine.Write([]byte("quit\n")); err != nil {
 		log.WithError(err).Debug("failed to send quit to engine")
 	}
@@ -226,10 +220,10 @@ func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
 	select {
 	case err := <-waitDone:
 		if err != nil {
-			log.WithError(err).Debug("engine launcher exited with error")
+			log.WithError(err).Debug("engine exited with error")
 		}
 	case <-time.After(engineStopTimeout):
-		log.Warn("engine launcher did not exit after quit; killing process group")
+		log.Warn("engine did not exit after quit; killing process group")
 		if err := unix.Kill(-cmd.Process.Pid, unix.SIGKILL); err != nil {
 			log.WithError(err).Debug("failed to kill engine process group")
 			_ = cmd.Process.Kill()
@@ -237,43 +231,14 @@ func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
 		select {
 		case err := <-waitDone:
 			if err != nil {
-				log.WithError(err).Debug("engine launcher exited after kill")
+				log.WithError(err).Debug("engine exited after kill")
 			}
 		case <-time.After(engineStopTimeout):
-			log.Error("engine launcher did not exit after kill")
+			log.Error("engine did not exit after kill")
 		}
 	}
 
-	reaped := reapExitedWineChildren()
-	log.WithField("reapedChildren", reaped).Println("engine closed")
-}
-
-func reapExitedWineChildren() int {
-	reaped := 0
-
-	for {
-		var status unix.WaitStatus
-
-		// Wait4 returns at most one exited child process per call.
-		// -1 means "any direct child of the current kingworker process."
-		// WNOHANG makes this non-blocking, so it checks for exited children
-		// and returns immediately instead of waiting for one to exit.
-		pid, err := unix.Wait4(-1, &status, unix.WNOHANG, nil)
-
-		// ECHILD means kingworker has no child processes left to wait on.
-		// pid == 0 means child processes still exist, but none have exited yet.
-		// In either case, there is nothing ready to reap right now.
-		if err == unix.ECHILD || pid == 0 {
-			return reaped
-		}
-
-		// Stop on any unexpected wait error.
-		if err != nil {
-			return reaped
-		}
-
-		reaped++
-	}
+	log.Println("engine closed")
 }
 
 func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {

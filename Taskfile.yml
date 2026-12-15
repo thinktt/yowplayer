@@ -8,13 +8,6 @@ vars:
   YOWPLAYER_IMAGE: "zen:5000/yowplayer:latest"
 
 tasks:
-  import:yeoldwiz:
-    desc: Import build assets from the sibling yeoldwiz checkout
-    cmds:
-      - mkdir -p assets/tools
-      - cp ../yeoldwiz/yowdeps/assets/tools/pks assets/tools/pks
-      - cp ../yeoldwiz/yowdeps/assets/personalities.cfg assets/personalities.cfg
-
   default:
     desc: Show available tasks
     cmds:
@@ -130,7 +123,7 @@ tasks:
   
   clean:all:
     desc: Remove dist, generated compose files, imported assets, and helper build image/container
-    deps: [clean:compose, clean:dist, clean:cm, clean:yeoldwiz, clean:images]
+    deps: [clean:compose, clean:dist, clean:cm, clean:images]
   
   clean:compose:
     desc: Remove generated compose files
@@ -147,11 +140,6 @@ tasks:
     desc: Remove imported Chessmaster assets (assets/cm)
     cmds:
       - rm -rf assets/cm
-
-  clean:yeoldwiz:
-    desc: Remove the files imported from yeoldwiz
-    cmds:
-      - rm -f assets/tools/pks assets/personalities.cfg
 
   clean:images:
     desc: Remove local build helper image/container

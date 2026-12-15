@@ -124,7 +124,7 @@ func applyMoveRequestDefaults(moveReq models.MoveReq, skipBookLookup bool) model
 	}
 	gameIDMissing := moveReq.GameId == ""
 	if gameIDMissing {
-		moveReq.GameId = fmt.Sprintf("kingctl-%d", time.Now().UnixNano())
+		moveReq.GameId = fmt.Sprintf("rookctl-%d", time.Now().UnixNano())
 	}
 	return moveReq
 }
