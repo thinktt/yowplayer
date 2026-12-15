@@ -17,15 +17,24 @@ console.log('Building personalites.json file')
 run()
 function run() {
   const cmps = {}
-  for (const file of fs.readdirSync(cmpPath).sort()) {
-    if (!/\.cmp$/i.test(file)) continue
+  const cmpFilePattern = /\.cmp$/i
+  const files = fs.readdirSync(cmpPath).sort()
+  
+  for (const file of files) {
+    const isCmpFile = cmpFilePattern.test(file)
+    if (!isCmpFile) continue
+
     const name = file.slice(0, -4)
-    const cmp = getPersonality(name, fs.readFileSync(`${cmpPath}/${file}`))
+    const filePath = `${cmpPath}/${file}`
+    const fileData = fs.readFileSync(filePath)
+    const cmp = getPersonality(name, fileData)
+
     // replace the CMP apostrophe with an ASCII apostrophe
     cmp.bio = cmp.bio.replace('', "'")
     debrand(cmp)
     cmps[name] = cmp
   }
+
   console.log(`${Object.keys(cmps).length} Personalities for personalities.json file`)
   cmps['Wizard'] = cmps['Chessmaster']
   cmps['Wizard'].bio  = wizBio
@@ -63,38 +72,59 @@ function debrand(cmp) {
 }
 
 function getPersonality(name, data) {
-  const raw = getIntsFromBuff(data.subarray(0x20, 0xc0))
-  const cmp = {
-    out: getEngineSettings(raw),
-    name,
-    ponder: raw[3] === 1 ? 'hard' : 'easy'
-  }
+  const rawSettings = data.subarray(0x20, 0xc0)
+  const raw = getIntsFromBuff(rawSettings)
+  const out = getEngineSettings(raw)
+  const hasPondering = raw[3] === 1
+  const ponder = hasPondering ? 'hard' : 'easy'
+  const cmp = { out, name, ponder }
 
-  cmp.version = ab2str(data.subarray(0, 32))
-  cmp.book = ab2str(data.subarray(192, 453)).replace('.OBK', '.bin').replace('.obk', '.bin')
-  cmp.face = ab2str(data.subarray(452, 482)).replace('.BMP', '.png').replace('.bmp', '.png')
-  cmp.summary = ab2str(data.subarray(482, 582))
-  cmp.bio = ab2str(data.subarray(582, 1581))
+  const versionBytes = data.subarray(0, 32)
+  const bookBytes = data.subarray(192, 453)
+  const faceBytes = data.subarray(452, 482)
+  const summaryBytes = data.subarray(482, 582)
+  const bioBytes = data.subarray(582, 1581)
+  const styleBytes = data.subarray(1582)
+
+  const bookName = ab2str(bookBytes)
+  const faceName = ab2str(faceBytes)
+  const style = ab2str(styleBytes)
+
+  cmp.version = ab2str(versionBytes)
+  cmp.book = bookName.replace('.OBK', '.bin').replace('.obk', '.bin')
+  cmp.face = faceName.replace('.BMP', '.png').replace('.bmp', '.png')
+  cmp.summary = ab2str(summaryBytes)
+  cmp.bio = ab2str(bioBytes)
   cmp.raw = raw
   cmp.rating = raw[6]
-  cmp.style = ab2str(data.subarray(1582)).replace('%d', cmp.rating)
+
+  // %d in the style text is placeholder for rating, replace it
+  cmp.style = style.replace('%d', cmp.rating)
+  
   return cmp
 }
 
 function getEngineSettings(raw) {
+  const materialVsPosition = raw[15]
   // Chessmaster rounds the Material vs. Position slider down to an even number
-  const slider = 2 * Math.floor(raw[15] / 2)
+  const slider = 2 * Math.floor(materialVsPosition / 2)
   const materialWeight = 150 + slider
   const positionalWeight = 150 - slider
 
   function material(value, standard) {
     const percentage = Math.trunc(value * 100 / standard)
-    return String(Math.trunc(percentage * 150 / materialWeight))
+    const weightedValue = Math.trunc(percentage * 150 / materialWeight)
+    return String(weightedValue)
   }
 
   function positional(value) {
-    return String(Math.trunc(value * 150 / positionalWeight))
+    const weightedValue = Math.trunc(value * 150 / positionalWeight)
+    return String(weightedValue)
   }
+
+  // Table-size code 1 is 512 KiB and each step doubles it
+  const tableSizeCode = raw[4]
+  const tableSize = tableSizeCode === 0 ? 0 : 2 ** (18 + tableSizeCode)
 
   // CMP stores each pair with the engine's value first and its opponent's second
   return {
@@ -124,15 +154,15 @@ function getEngineSettings(raw) {
     rnd: String(raw[10]),
     sel: String(raw[13]),
     md: String(raw[12]),
-    // Table-size code 1 is 512 KiB and each step doubles it
-    tts: String(raw[4] === 0 ? 0 : 2 ** (18 + raw[4]))
+    tts: String(tableSize)
   }
 }
 
 function getIntsFromBuff(buffArr) {
   let ints = []
   for (let offset = 0; offset < buffArr.length; offset += 4) {
-    ints.push(buffArr.readInt32LE(offset))
+    const value = buffArr.readInt32LE(offset)
+    ints.push(value)
   }
   return ints
 }
