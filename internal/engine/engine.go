@@ -52,16 +52,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	})
 	isVerboseMode = strings.EqualFold(os.Getenv("SHOULD_LOG_ENGINE"), "true")
 
-	isWsl := strings.EqualFold(os.Getenv("IS_WSL"), "true")
-	// shouldPostInput := os.Getenv("SHOULD_POST_INPUT")
-	// log.Println("shouldPostInput: " + shouldPostInput)
-
-	var cmd *exec.Cmd
-	if isWsl {
-		cmd = exec.Command("./TheKing.exe")
-	} else {
-		cmd = exec.Command("wine", "enginewrap.exe")
-	}
+	cmd := exec.Command("./rook")
 
 	// on cmd.Start engine launcher gets process group independent from Kingworker's
 	// if quit hangs, Kingworker can kill that group and keep running

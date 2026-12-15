@@ -1,11 +1,11 @@
 #!/bin/sh
 
-# Generate deploy/compose.kingwcr.yaml with the requested number of KingWCR workers
+# Generate deploy/compose.rook.yaml with the requested number of Rook workers
 # WORKERS=all uses one worker per logical CPU available to Docker
 
 set -eu
 
-image=${1:?Supply the KingWCR image name}
+image=${1:?Supply the Rook image name}
 CDPATH= cd -- "$(dirname -- "$0")"
 
 workers=${WORKERS:-1}
@@ -19,11 +19,11 @@ case "$workers" in
     ;;
 esac
 
-compose_file=compose.kingwcr.yaml
-output=$(mktemp .compose.kingwcr.XXXXXX)
+compose_file=compose.rook.yaml
+output=$(mktemp .compose.rook.XXXXXX)
 trap 'rm -f "$output"' EXIT
 {
-  printf 'name: yowking-kingwcr\n\nx-worker: &worker\n  image: "%s"\n' "$image"
+  printf 'name: yowplayer\n\nx-worker: &worker\n  image: "%s"\n' "$image"
   cat <<'YAML'
   environment:
     NATS_TOKEN: ${NATS_TOKEN:-}
@@ -41,7 +41,7 @@ services:
 YAML
   number=1
   while [ "$number" -le "$workers" ]; do
-    name=$(printf 'yowking-%02d' "$number")
+    name=$(printf 'yowplayer-%02d' "$number")
     printf '  %s:\n    <<: *worker\n    container_name: %s\n' "$name" "$name"
     number=$((number + 1))
   done

@@ -8,6 +8,7 @@ node_modules
 /assets/faces.dat
 /assets/faces.idx
 /deploy/compose.kingwcr.yaml
+/deploy/compose.rook.yaml
 /deploy/compose.king350.yaml
 /calibrations/king350/
 /assets/tools/pks

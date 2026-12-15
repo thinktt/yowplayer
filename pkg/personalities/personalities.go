@@ -47,7 +47,7 @@ func loadCmps() {
 }
 
 func loadClockTimes() {
-	clockTimesFile, err := os.Open("calibrations/clockTimes.json")
+	clockTimesFile, err := os.Open("clockTimes.json")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
