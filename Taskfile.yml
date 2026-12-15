@@ -77,7 +77,7 @@ tasks:
   build:deployment:
     desc: Step 5 - Generate Rook Compose (WORKERS=N or WORKERS=all, default 1)
     cmds:
-      - sh deploy/build-rook.sh "{{.YOWPLAYER_IMAGE}}"
+      - sh deploy/build-compose.sh "{{.YOWPLAYER_IMAGE}}"
 
   deploy:
     desc: Step 6 - Deploy the Rook workers
