@@ -9,7 +9,6 @@ RUN wineboot --init
 WORKDIR /build
 COPY assets/cm/books ./assets/cm/books
 COPY assets/cm/personalities ./assets/cm/personalities
-COPY assets/personalities.cfg ./assets/personalities.cfg
 COPY assets/tools/obk2bin.exe ./assets/tools/obk2bin.exe
 COPY build ./scripts
 RUN mkdir -p dist logs

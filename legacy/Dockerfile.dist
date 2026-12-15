@@ -11,7 +11,6 @@ COPY assets/cm/books ./assets/cm/books
 COPY assets/cm/personalities ./assets/cm/personalities
 COPY assets/cm/*King*.exe ./assets/cm/
 COPY legacy/clockTimes.kingWCR.json legacy/clockTimes.king350.dev.json ./assets/
-COPY assets/personalities.cfg ./assets/personalities.cfg
 COPY assets/tools ./assets/tools
 
 COPY build ./scripts
