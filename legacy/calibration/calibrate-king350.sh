@@ -5,7 +5,7 @@
 
 set -eu
 
-CDPATH= cd -- "$(dirname -- "$0")/.."
+CDPATH= cd -- "$(dirname -- "$0")/../.."
 
 compose_file=deploy/compose.king350.yaml
 results_dir=$PWD/calibrations/king350
@@ -79,7 +79,7 @@ export KING350_CLOCK_FILE="$run_dir/input-clockTimes.json"
 export KING350_CALIBRATION_TAG="$project"
 export WORKER_TAG="$project"
 export ENGINE_MOVE_TIMEOUT=4m
-cp assets/clockTimes.king350.dev.json "$KING350_CLOCK_FILE"
+cp legacy/clockTimes.king350.dev.json "$KING350_CLOCK_FILE"
 
 echo "Calibrating King350 on $worker_count pinned worker(s). Results: $run_dir"
 workers_started=true

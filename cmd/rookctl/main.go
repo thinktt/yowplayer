@@ -47,23 +47,23 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println("kingctl - yowking debug CLI")
+	fmt.Println("rookctl - yowplayer debug CLI")
 	fmt.Println("")
 	fmt.Println("Usage:")
-	fmt.Println("  kingctl move <json>")
-	fmt.Println("  kingctl book <fens|mem>")
-	fmt.Println("  kingctl book positions <json|->")
+	fmt.Println("  rookctl move <json>")
+	fmt.Println("  rookctl book <fens|mem>")
+	fmt.Println("  rookctl book positions <json|->")
 	fmt.Println("")
 	fmt.Println("Commands:")
 	fmt.Println("  move    Run move resolution directly (book + engine), no NATS")
 	fmt.Println("  book    Run book tests or batch position checks")
 	fmt.Println("")
 	fmt.Println("Examples:")
-	fmt.Println(`  kingctl move '{"cmpName":"Wizard","gameId":"g1","moves":["e2e4"]}'`)
-	fmt.Println(`  kingctl move --skip-book '{"cmpName":"Wizard","gameId":"g1","moves":["e2e4"]}'`)
-	fmt.Println(`  kingctl book fens`)
-	fmt.Println(`  kingctl book mem`)
-	fmt.Println(`  kingctl book positions '{"cmpNames":["Orin"],"positions":[{"id":"p1","moves":["e2e4"]}]}'`)
+	fmt.Println(`  rookctl move '{"cmpName":"Wizard","gameId":"g1","moves":["e2e4"]}'`)
+	fmt.Println(`  rookctl move --skip-book '{"cmpName":"Wizard","gameId":"g1","moves":["e2e4"]}'`)
+	fmt.Println(`  rookctl book fens`)
+	fmt.Println(`  rookctl book mem`)
+	fmt.Println(`  rookctl book positions '{"cmpNames":["Orin"],"positions":[{"id":"p1","moves":["e2e4"]}]}'`)
 }
 
 func runMoveCommand(commandArgs []string) error {
@@ -109,7 +109,7 @@ func parseMoveCommandArgs(commandArgs []string) (string, bool, error) {
 
 	// Require exactly one positional argument: the move request JSON.
 	if moveFlags.NArg() != 1 {
-		return "", false, errors.New("usage: kingctl move [-s|--skip-book] <json>")
+		return "", false, errors.New("usage: rookctl move [-s|--skip-book] <json>")
 	}
 
 	// Return decomposed values to the caller.
@@ -253,13 +253,13 @@ func runBookPositionsCommand(rawJSON string) error {
 
 func parseBookCommandArgs(commandArgs []string) (string, error) {
 	if len(commandArgs) != 1 {
-		return "", errors.New("usage: kingctl book <fens|mem> or kingctl book positions <json>")
+		return "", errors.New("usage: rookctl book <fens|mem> or rookctl book positions <json>")
 	}
 	bookSubcommand := commandArgs[0]
 	isFens := bookSubcommand == "fens"
 	isMem := bookSubcommand == "mem"
 	if !isFens && !isMem {
-		return "", errors.New("usage: kingctl book <fens|mem> or kingctl book positions <json>")
+		return "", errors.New("usage: rookctl book <fens|mem> or rookctl book positions <json>")
 	}
 	return bookSubcommand, nil
 }

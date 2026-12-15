@@ -1,7 +1,7 @@
 services:
-  yowking-dev:
-    image: zen:5000/yowking:latest
-    container_name: yowking-dev
+  yowplayer-dev:
+    image: zen:5000/yowplayer:latest
+    container_name: yowplayer-dev
     environment:
       - NATS_TOKEN=${NATS_TOKEN}
       - NATS_URL=nats:4222

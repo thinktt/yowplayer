@@ -23,14 +23,11 @@ Deploy `yowapi` first (API/orchestrator), then deploy this worker service.
 The runtime `dist/` folder contains:
 
 - `dist/kingworker` (Linux worker binary)
-- `dist/enginewrap.exe` (Wine-side wrapper for engine IO)
 - `dist/kingctl` (local CLI for engine/book testing)
-- `dist/TheKing.exe` (KingWCR engine)
-- `dist/king_version` (engine name)
+- `dist/rook` (Rook v1.0.0 for Linux x86_64)
 - `dist/books/*.bin` (Polyglot-style opening book artifacts)
 - `dist/fixtures/*.json` (book/position test fixtures)
 - `dist/personalities.json` (personality metadata/settings)
-- `dist/calibrations/clockTimes.json` (copied calibration timings)
 
 ## Prerequisites
 
@@ -39,7 +36,7 @@ The runtime `dist/` folder contains:
 - Standalone [Go Task binary](https://github.com/go-task/task/releases) (`task`)
 - Go (for local `gobuild` / `build:dist` steps)
 - A local Chessmaster install (for asset import)
-- A sibling `../yeoldwiz` checkout with `yowdeps/assets/personalities.cfg` and `yowdeps/assets/tools/pks`
+- `curl` (for the Rook release download)
 
 The standalone Task binary runs both workflows without Node.js on the host.
 
@@ -51,34 +48,30 @@ Minimum values you are likely to need:
 
 ```bash
 CM_DIR=/path/to/Chessmaster/install
-KINGWCR_PATH=/path/to/KingWCR.exe
 NATS_TOKEN=your-dev-nats-token
 ```
 
 `CM_DIR` is used by `import:cm`.
-`KINGWCR_PATH` is used by `import:kingwcr`.
 `NATS_TOKEN` is required by the workers. Both generated deployments also read
 `NATS_URL`, `WORKER_TAG`, and `ENGINE_MOVE_TIMEOUT` from the root `.env`.
 `NATS_URL` defaults to `nats:4222`.
 
 ## Top-Level Workflow
 
-Current top-level steps:
+Steps 1–3 prepare the Rook distribution. Steps 4–6 still need the Rook runtime and deployment wiring.
 
-1. Import the Ye Old Wizard build assets
-2. Import Chessmaster assets
-3. Import KingWCR
-4. Build `dist/`
-5. Build the main worker image
-6. Build the deployment
-7. Deploy the workers (optional)
+1. Import Chessmaster assets
+2. Import Rook v1.0.0
+3. Build `dist/`
+4. Build the main worker image
+5. Build the deployment
+6. Deploy the workers (optional)
 
 Tasks:
 
 ```bash
-task import:yeoldwiz
 task import:cm
-task import:kingwcr
+task import:rook
 task build:dist
 task build:image
 task build:deployment
@@ -95,10 +88,9 @@ task --list --sort none
 
 Most important tasks:
 
-- `import:yeoldwiz` - copy the two build files from the sibling checkout
-- `import:cm` - import Chessmaster engine/books/personalities into `assets/cm`
-- `import:kingwcr` - import the KingWCR binary from `KINGWCR_PATH`
-- `build:dist` - build `dist/` with KingWCR and its Work Clock calibration
+- `import:cm` - import Chessmaster books and personalities into `assets/cm`
+- `import:rook` - download the static Linux x86_64 build of Rook v1.0.0 to `assets/rook` and verify its SHA-256
+- `build:dist` - build the books, personalities, worker and CLI, and copy Rook and the test fixtures into `dist/`
 - `build:image` - tags KingWCR as `zen:5000/yowking:latest` and `zen:5000/yowking:kingWCR`
 - `build:deployment` - writes `deploy/compose.kingwcr.yaml`. Use `WORKERS=4` for four workers or `WORKERS=all` for one worker per logical CPU available to Docker. The default is one worker.
 - `deploy` - starts the generated KingWCR deployment
@@ -107,8 +99,7 @@ Most important tasks:
 - `dexi` - rebuild binaries/image and run dev worker attached (interactive logs)
 - `din` - rebuild binaries/image, run dev worker detached, then shell in
 - `depin` - run deps builder container and shell in for troubleshooting
-- `clean:yeoldwiz` - remove the two files imported from Ye Old Wizard
-- `clean:all` - remove generated artifacts, imported assets, and the helper image
+- `clean:all` - reset generated artifacts + imported CM assets + helper image
 
 ## Kingctl
 

@@ -21,11 +21,10 @@ while read -r command; do
     esac
 done
 `
-	if err := os.WriteFile(filepath.Join(dir, "wine"), []byte(engine), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "rook"), []byte(engine), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("IS_WSL", "false")
+	t.Chdir(dir)
 	t.Setenv("ENGINE_MOVE_TIMEOUT", "250ms")
 
 	move, err := GetMove(models.MoveReq{GameId: "test"})
