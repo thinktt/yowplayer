@@ -141,12 +141,12 @@ func Run(args []string, baseDir string) error {
 }
 
 func Usage() string {
-	return "usage: kingctl book <fens|mem>"
+	return "usage: rookctl book <fens|mem>"
 }
 
 func runFens(baseDir string) error {
 	in := filepath.Join(baseDir, "fixtures", "testFens.json")
-	out := filepath.Join(os.TempDir(), "kingctl-book-fens.json")
+	out := filepath.Join(os.TempDir(), "rookctl-book-fens.json")
 	absBooksDir := filepath.Join(baseDir, "books")
 
 	cases, native, rotated, extras, err := buildRunCases(in, ExtraBooks)

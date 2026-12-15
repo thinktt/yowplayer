@@ -1,75 +1,42 @@
-# The King Worker (yowking)
+# YowPlayer
 
-This repo packages Johan de Koning's chess engine [The King](https://www.chessprogramming.org/The_King) (from Chessmaster) as a worker service. 
+YowPlayer is the chess worker for Ye Old Wizard. It gets move requests from NATS, loads the Chessmaster personality, and checks its opening book. If there’s no book move, it starts [The Rook](https://github.com/thinktt/rook) chess engine, gets a move, then shuts the engine down.
 
-The worker:
-- consumes move requests from NATS
-- selects book moves / personality settings
-- runs The King engine
-- replies with a move result
-
-This repo is now worker-focused (engine wrapper + dependency build pipeline + container build/deploy helpers).
-
-## Related Repos
-
-Deploy `yowapi` first (API/orchestrator), then deploy this worker service.
-
-- `yowapi` (API / game server / orchestrator): `https://github.com/thinktt/yowapi`
-
-`yowapi` owns users/games/domain logic and sends move requests to this worker via NATS.
+[YowAPI](https://github.com/thinktt/yowapi) owns users and games. It sends the move requests to YowPlayer and saves the replies.
 
 ## What This Repo Builds
 
-The runtime `dist/` folder contains:
+- `dist/rookworker` is the Linux worker
+- `dist/rookctl` is the local CLI for testing the engine and books
+- `dist/rook` is Rook v1.0.0 for Linux x86-64
+- `dist/personalities.json` is built directly from the Chessmaster `.CMP` files
+- `dist/books/` contains the converted opening books
+- `dist/clockTimes.json` contains the Easy, Hard, and GM Work Clock settings
+- `dist/fixtures/` contains positions for the book tests
 
-- `dist/kingworker` (Linux worker binary)
-- `dist/kingctl` (local CLI for engine/book testing)
-- `dist/rook` (Rook v1.0.0 for Linux x86_64)
-- `dist/books/*.bin` (Polyglot-style opening book artifacts)
-- `dist/fixtures/*.json` (book/position test fixtures)
-- `dist/personalities.json` (personality metadata/settings)
+`Dockerfile.dist` runs the asset builder. It uses Wine to run the book converter. `Dockerfile` packages the finished `dist/` folder into the Alpine worker image.
 
 ## Prerequisites
 
-- Docker with the Compose v2 plugin (`docker compose`)
-- A running NATS server with JetStream enabled for deployment and King350 calibration
-- Standalone [Go Task binary](https://github.com/go-task/task/releases) (`task`)
-- Go (for local `gobuild` / `build:dist` steps)
-- A local Chessmaster install (for asset import)
-- `curl` (for the Rook release download)
-
-The standalone Task binary runs both workflows without Node.js on the host.
+- Docker with Compose v2
+- [Go Task](https://github.com/go-task/task/releases), Go 1.25 or newer, and `curl`
+- A Chessmaster 11 install for the books and personalities
+- For deployment, a running NATS server with JetStream enabled and the external `yow` Docker network
 
 ## Environment
 
-This repo uses a single root `.env`.
+Copy `env-template` to `.env` in the root of the repo and fill in the values you need.
 
-Minimum values you are likely to need:
-
-```bash
+```sh
 CM_DIR=/path/to/Chessmaster/install
 NATS_TOKEN=your-dev-nats-token
 ```
 
-`CM_DIR` is used by `import:cm`.
-`NATS_TOKEN` is required by the workers. Both generated deployments also read
-`NATS_URL`, `WORKER_TAG`, and `ENGINE_MOVE_TIMEOUT` from the root `.env`.
-`NATS_URL` defaults to `nats:4222`.
+`CM_DIR` is used by `task import:cm`. Use the same `NATS_TOKEN` as your NATS server. The Compose files default to `nats:4222`. Set `NATS_URL` if your server is elsewhere, or `WORKER_TAG` if you want the workers to listen on a specific queue. `ENGINE_MOVE_TIMEOUT` defaults to `15m`. Set `SHOULD_LOG_ENGINE=true` to see Rook’s search output in the worker logs.
 
-## Top-Level Workflow
+## Build and Deploy
 
-Steps 1–3 prepare the Rook distribution. Steps 4–6 still need the Rook runtime and deployment wiring.
-
-1. Import Chessmaster assets
-2. Import Rook v1.0.0
-3. Build `dist/`
-4. Build the main worker image
-5. Build the deployment
-6. Deploy the workers (optional)
-
-Tasks:
-
-```bash
+```sh
 task import:cm
 task import:rook
 task build:dist
@@ -78,86 +45,29 @@ task build:deployment
 task deploy
 ```
 
-## Task Summary
+`task build:image` tags the image as `zen:5000/yowplayer:latest`. `task build:deployment` writes `deploy/compose.rook.yaml` with one worker by default. Use `WORKERS=6 task build:deployment` for six workers or `WORKERS=all task build:deployment` for one per logical CPU available to Docker.
 
-List tasks:
+Run `task --list --sort none` to see the other tasks. For a quick test, `task deploy:dev` starts one worker from `deploy/compose.dev.yaml`. `task dexi` rebuilds and runs it in the foreground. `task din` rebuilds, starts it in the background, and opens a shell.
 
-```bash
-task --list --sort none
+## rookctl
+
+Run `rookctl` from `dist/` to test a move without NATS. It uses the same books and engine as the worker. `--skip-book` sends the position straight to Rook.
+
+```sh
+cd dist
+./rookctl move '{"cmpName":"Josh7","gameId":"g1","moves":["e2e4","e7e5","g1f3"]}'
+./rookctl move --skip-book '{"cmpName":"Josh7","gameId":"g1","moves":["e2e4","e7e5","g1f3"]}'
+./rookctl book fens
+./rookctl book mem
 ```
 
-Most important tasks:
-
-- `import:cm` - import Chessmaster books and personalities into `assets/cm`
-- `import:rook` - download the static Linux x86_64 build of Rook v1.0.0 to `assets/rook` and verify its SHA-256
-- `build:dist` - build the books, personalities, worker and CLI, and copy Rook and the test fixtures into `dist/`
-- `build:image` - tags KingWCR as `zen:5000/yowking:latest` and `zen:5000/yowking:kingWCR`
-- `build:deployment` - writes `deploy/compose.kingwcr.yaml`. Use `WORKERS=4` for four workers or `WORKERS=all` for one worker per logical CPU available to Docker. The default is one worker.
-- `deploy` - starts the generated KingWCR deployment
-- `deploy:dev` - starts one worker from `deploy/compose.dev.yaml`
-- `deploy:dev:down` - stops the dev worker
-- `dexi` - rebuild binaries/image and run dev worker attached (interactive logs)
-- `din` - rebuild binaries/image, run dev worker detached, then shell in
-- `depin` - run deps builder container and shell in for troubleshooting
-- `clean:all` - reset generated artifacts + imported CM assets + helper image
-
-## Kingctl
-
-Kingclt is useful for doing some basic testing and diagnostic of the king engine and it's wrapper tools. During the build process it will automaticlly be compiled into the dist folder and works within the dist folder layout. This measn it will be placed into the container. The easiest way to run it is by using `task din` to build and enter the container then run the `./kingctl` from there. 
-
-`kingctl` is built into `dist/` by `task gobuild` / `task build:dist`.
-
-Commands:
-
-- `./kingctl move '<json>'` - runs move resolution directly (book + engine), no NATS
-- `./kingctl move --skip-book '<json>'` - bypasses book and goes straight to engine
-- `./kingctl move '{"cmpName":"Josh7","gameId":"g1","moves":["e2e4","e7e5","g1f3"]}'` - move command with actual json example 
-- `./kingctl book fens` - runs fixture-based book checks (reads `./fixtures/testFens.json`, writes summary to `/tmp/kingctl-book-fens.json`)
-- `./kingctl book mem` - loads all books and prints memory usage deltas
-
-
-Notes:
-
-- `kingctl` resolves `books/` and `fixtures/` relative to the binary location.
-- If `.env` exists in the directory you launch from, unset env vars are filled from it.
+`book fens` runs the saved positions and writes a summary to `/tmp/rookctl-book-fens.json`. `book mem` loads all the books and reports their memory use.
 
 ## Notes
 
-- `deploy/compose.dev.yaml` is the simple single-worker dev compose file.
+- [Personality files and how they’re decoded](notes/personality-notes.md)
+- [Opening books](notes/book-notes.md)
+- [Endgame tables](notes/endgame-notes.md)
+- [How YOW calibrated the personalities](history.md)
 
-## KingWCR and the Legacy Build
-
-The default build uses KingWCR, a patched version of The King. Its Work Clock
-measures search work instead of elapsed time, allowing consistent play across
-systems with different CPU speeds. This repository does not publish KingWCR.
-
-If you don't have KingWCR, you can build the worker with the legacy engine from
-Chessmaster 11 with these tasks.
-
-```bash
-task import:yeoldwiz
-task import:cm
-task build:dist:king350
-task build:image:king350
-task turbo:off:king350       # Optional, persists across reboots
-task build:deployment:king350
-task calibrate:king350
-task deploy:king350
-```
-
-The optional persistent turbo setting requires `sudo` and systemd on the Linux host.
-
-Run these tasks on the Linux host that will run the containers.
-`build:deployment:king350` uses `WORKERS` to select one physical core per worker
-and writes `deploy/compose.king350.yaml`.
-
-`calibrate:king350` uses that file to start a temporary pool of pinned workers and
-one Yowbot sender on the existing `yow` Docker network. The sender calibrates over
-NATS, then tests the clocks with and without load. Bring any live King350 workers
-down first so those CPUs are free.
-
-The run logs are under `calibrations/king350/runs/`. A successful run saves one
-shared `calibrations/king350/clockTimes.json` for `deploy:king350` to mount in every
-worker. The bundled King350 defaults come from the historical XPS run.
-
-For more on how YOW calibrated the personalities, see [the calibration history](history.md).
+The old King350 and KingWCR build files are in [legacy/](legacy/).

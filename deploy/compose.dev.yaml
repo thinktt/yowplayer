@@ -3,10 +3,11 @@ services:
     image: zen:5000/yowplayer:latest
     container_name: yowplayer-dev
     environment:
-      - NATS_TOKEN=${NATS_TOKEN}
-      - NATS_URL=nats:4222
-      - SHOULD_LOG_ENGINE=${SHOULD_LOG_ENGINE}
-      - SHOULD_POST_INPUT=${SHOULD_POST_INPUT}
+      NATS_TOKEN: ${NATS_TOKEN:-}
+      NATS_URL: ${NATS_URL:-nats:4222}
+      WORKER_TAG: ${WORKER_TAG:-}
+      ENGINE_MOVE_TIMEOUT: ${ENGINE_MOVE_TIMEOUT:-}
+      SHOULD_LOG_ENGINE: ${SHOULD_LOG_ENGINE:-}
     networks:
       - yow
     restart: unless-stopped

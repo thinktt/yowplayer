@@ -1,6 +1,6 @@
 package models
 
-// MoveReq is the worker request contract used by kingworker.
+// MoveReq is the worker request contract used by rookworker.
 type MoveReq struct {
 	Moves          []string `json:"moves" binding:"required,dive,alphanum,min=4,max=5"`
 	CmpName        string   `json:"cmpName" binding:"required,alphanum,max=15"`
@@ -55,7 +55,7 @@ type Cmp struct {
 	Rating int     `json:"rating"`
 }
 
-// MoveData is the kingworker response payload.
+// MoveData is the rookworker response payload.
 type MoveData struct {
 	Index          int     `json:"index"`
 	Depth          int     `json:"depth,omitempty"`
