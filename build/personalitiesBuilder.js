@@ -1,15 +1,11 @@
 // Build dist/personalities.json from the imported Chessmaster CMP files
-// and the project settings in assets/personalities.cfg
 
 const fs = require('fs');
 
-arg = process.argv[2] || ''
-const name = (arg.charAt(0).toUpperCase() + arg.slice(1))
 console.log(process.cwd())
 
-cmpPath = `${process.cwd()}/assets/cm/personalities`
-cpmCfgPath = `${process.cwd()}/assets/personalities.cfg`
-outputPath = `${process.cwd()}/dist/personalities.json`
+const cmpPath = `${process.cwd()}/assets/cm/personalities`
+const outputPath = `${process.cwd()}/dist/personalities.json`
 
 
 
@@ -19,18 +15,18 @@ const wizSummary = "Beats puny humans"
 
 console.log('Building personalites.json file')
 run()
-async function run() {
-  const cmps = parseCmpCfg()
-  for (const name in cmps) {
-    const cmpFileVals = await parseCmpFile(name)
-    cmps[name] = { ...cmps[name], ...cmpFileVals }
-    // replace cpm opptrophe sub char with actual opostrophe
-    cmps[name].bio = cmps[name].bio.replace('', "'")
-    debrand(cmps[name])
+function run() {
+  const cmps = {}
+  for (const file of fs.readdirSync(cmpPath).sort()) {
+    if (!/\.cmp$/i.test(file)) continue
+    const name = file.slice(0, -4)
+    const cmp = getPersonality(name, fs.readFileSync(`${cmpPath}/${file}`))
+    // replace the CMP apostrophe with an ASCII apostrophe
+    cmp.bio = cmp.bio.replace('', "'")
+    debrand(cmp)
+    cmps[name] = cmp
   }
-  // console.log(await parseCmpFile(name))
-  // console.log(cmps[name])
-  console.log(`${Object.keys(cmps).length} Personlaities for personalities.json file`)
+  console.log(`${Object.keys(cmps).length} Personalities for personalities.json file`)
   cmps['Wizard'] = cmps['Chessmaster']
   cmps['Wizard'].bio  = wizBio
   cmps['Wizard'].style = wizStyle
@@ -66,92 +62,79 @@ function debrand(cmp) {
     )
 }
 
-async function parseCmpFile(name) {
-  
-  try {
-    const cmp = await getPersonality(name)
-    return cmp
-  } catch (err) {
-    // console.log('Unable to open personality file for ' + name)
-    return {}
+function getPersonality(name, data) {
+  const raw = getIntsFromBuff(data.subarray(0x20, 0xc0))
+  const cmp = {
+    out: getEngineSettings(raw),
+    name,
+    ponder: raw[3] === 1 ? 'hard' : 'easy'
   }
+
+  cmp.version = ab2str(data.subarray(0, 32))
+  cmp.book = ab2str(data.subarray(192, 453)).replace('.OBK', '.bin').replace('.obk', '.bin')
+  cmp.face = ab2str(data.subarray(452, 482)).replace('.BMP', '.png').replace('.bmp', '.png')
+  cmp.summary = ab2str(data.subarray(482, 582))
+  cmp.bio = ab2str(data.subarray(582, 1581))
+  cmp.raw = raw
+  cmp.rating = raw[6]
+  cmp.style = ab2str(data.subarray(1582)).replace('%d', cmp.rating)
+  return cmp
 }
 
-// Fully parese the raw engine strings in personalities.cfg
-// into individual personalities
-function parseCmpCfg() {
-  const cmps = {}
-  let cmpStrings = fs.readFileSync(cpmCfgPath, 'utf8')
-  cmpStrings = cmpStrings.split('\n\n')
-  cmpStrings.forEach((cmpStr) => {
-    const params = parseEngStrings(cmpStr)
-    cmps[params.name] = params
-  })
-  return cmps
-}
+function getEngineSettings(raw) {
+  // Chessmaster rounds the Material vs. Position slider down to an even number
+  const slider = 2 * Math.floor(raw[15] / 2)
+  const materialWeight = 150 + slider
+  const positionalWeight = 150 - slider
 
-// A big mess of parsing all the engine strings
-function parseEngStrings(engStrings) {
-  const personality = {out : {}}
-  engStrings = engStrings.split('\n')
-  personality.name = engStrings[0]
-  personality.ponder = engStrings[7]
-  let params = engStrings.slice(1, 7).join(' ').split(' ')
-  params = params.filter(param => param != 'cm_parm')
-  params.forEach((param) => {
-    const paramPair = param.split('=')
-    personality.out[paramPair[0]] = paramPair[1]
-  })
-  return personality
-}
+  function material(value, standard) {
+    const percentage = Math.trunc(value * 100 / standard)
+    return String(Math.trunc(percentage * 150 / materialWeight))
+  }
 
+  function positional(value) {
+    return String(Math.trunc(value * 150 / positionalWeight))
+  }
 
-function getPersonality(name) {
-  const filePromise = new Promise((resolve, reject) => {
-    fs.readFile(`${cmpPath}/${name}.CMP`, (err, data) => { 
-      if (err) {
-        console.log(err.message)
-        reject(err)
-        return 
-      }
-        const cmp = {}
-        cmp.version = ab2str(data.buffer.slice(0,32))
-        cmp.book = ab2str(data.buffer.slice(192, 453))
-        cmp.book = cmp.book.replace('.OBK', '.bin').replace('.obk', '.bin')
-        cmp.face = ab2str(data.buffer.slice(452, 482))
-        cmp.face = cmp.face.replace('.BMP', '.png').replace('.bmp', '.png')
-        cmp.summary = ab2str(data.buffer.slice(482, 582))
-        cmp.bio = ab2str(data.buffer.slice(582, 1581))
-        cmp.raw = new Int32Array(data.buffer.slice(32,192))
-        cmp.raw = Array.from(cmp.raw)
-        cmp.rating = cmp.raw[6]
-        cmp.style = ab2str(data.buffer.slice(1582)).replace('%d', cmp.rating)
-        resolve(cmp)
-    })
-  })
-  return filePromise
-}
-
-
-function printRawParams(params) {
-  for (let i=0; i < params.length; i++) {
-    process.stdout.write(`${params[i]} `);
-    if ((i + 1) % 4 == 0 ) process.stdout.write('\n')
-    // if ((i + 1) % 16 == 0 ) process.stdout.write('\n')
+  // CMP stores each pair with the engine's value first and its opponent's second
+  return {
+    opp: material(raw[35], 10),
+    opn: material(raw[33], 30),
+    opb: material(raw[31], 30),
+    opr: material(raw[29], 50),
+    opq: material(raw[27], 90),
+    myp: material(raw[34], 10),
+    myn: material(raw[32], 30),
+    myb: material(raw[30], 30),
+    myr: material(raw[28], 50),
+    myq: material(raw[26], 90),
+    mycc: positional(raw[16]),
+    mymob: positional(raw[18]),
+    myks: positional(raw[20]),
+    mypp: positional(raw[22]),
+    mypw: positional(raw[24]),
+    opcc: positional(raw[17]),
+    opmob: positional(raw[19]),
+    opks: positional(raw[21]),
+    oppp: positional(raw[23]),
+    oppw: positional(raw[25]),
+    cfd: String(raw[14]),
+    sop: String(raw[9]),
+    avd: String(raw[8]),
+    rnd: String(raw[10]),
+    sel: String(raw[13]),
+    md: String(raw[12]),
+    // Table-size code 1 is 512 KiB and each step doubles it
+    tts: String(raw[4] === 0 ? 0 : 2 ** (18 + raw[4]))
   }
 }
 
 function getIntsFromBuff(buffArr) {
   let ints = []
-  for (let i=0; i < buffArr.byteLength; i++) {
-    // console.log(buffArr.readInt32LE(i))
-    ints.push(buffArr.readInt32LE(i))
+  for (let offset = 0; offset < buffArr.length; offset += 4) {
+    ints.push(buffArr.readInt32LE(offset))
   }
   return ints
-}
-
-function ab2strRaw(buf) {
-  return String.fromCharCode.apply(null, new Uint8Array(buf));
 }
 
 function ab2str(buf) {
