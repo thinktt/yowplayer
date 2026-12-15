@@ -5,6 +5,7 @@ creds
 node_modules
 /assets/cm/*
 /assets/rook
+/assets/rook-1.0.0-linux-x86_64-static
 /assets/faces.dat
 /assets/faces.idx
 /deploy/compose.kingwcr.yaml
