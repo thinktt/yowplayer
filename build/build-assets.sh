@@ -14,5 +14,5 @@ echo "$md5"
 echo "=== Building personalities.json ==="
 node ./scripts/personalitiesBuilder.js
 echo "personalities.json hash check, valid and actual:"
-echo "6f1cfbd5b21fd87c48f62ca6dcc6b83f"
+echo "9d91430e1ef60470346035553f78409b"
 md5sum dist/personalities.json

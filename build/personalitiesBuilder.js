@@ -95,7 +95,6 @@ function getPersonality(name, data) {
   cmp.face = faceName.replace('.BMP', '.png').replace('.bmp', '.png')
   cmp.summary = ab2str(summaryBytes)
   cmp.bio = ab2str(bioBytes)
-  cmp.raw = raw
   cmp.rating = raw[6]
 
   // %d in the style text is placeholder for rating, replace it
