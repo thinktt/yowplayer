@@ -7,7 +7,7 @@ set -eu
 engine=$1
 latest_tag=$2
 engine_tag=$3
-CDPATH= cd -- "$(dirname -- "$0")/.."
+CDPATH= cd -- "$(dirname -- "$0")/../.."
 
 if [ "$(cat dist/king_version 2>/dev/null)" != "$engine" ]; then
   build_task=build:dist
@@ -18,4 +18,4 @@ if [ "$(cat dist/king_version 2>/dev/null)" != "$engine" ]; then
   exit 1
 fi
 
-docker build -t "$latest_tag" -t "$engine_tag" -t "${engine_tag##*/}" .
+docker build -f legacy/Dockerfile -t "$latest_tag" -t "$engine_tag" -t "${engine_tag##*/}" .

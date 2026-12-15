@@ -4,6 +4,7 @@ certs
 creds
 node_modules
 /assets/cm/*
+/assets/rook
 /assets/faces.dat
 /assets/faces.idx
 /deploy/compose.kingwcr.yaml

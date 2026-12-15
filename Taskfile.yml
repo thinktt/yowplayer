@@ -7,29 +7,27 @@ vars:
   DEPS_IMAGE: "yowdeps"
   MAIN_IMAGE_LOCAL: "zen:5000/yowking:latest"
   KINGWCR_IMAGE: "zen:5000/yowking:kingWCR"
-  KING350_IMAGE: "zen:5000/yowking:king350"
 
 tasks:
-  default:
-    desc: Show available tasks
-    cmds:
-      - task --list --sort none
-
   import:yeoldwiz:
-    desc: Step 1 - Import build assets from the sibling yeoldwiz checkout
+    desc: Import build assets from the sibling yeoldwiz checkout
     cmds:
       - mkdir -p assets/tools
       - cp ../yeoldwiz/yowdeps/assets/tools/pks assets/tools/pks
       - cp ../yeoldwiz/yowdeps/assets/personalities.cfg assets/personalities.cfg
 
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list --sort none
+
   import:cm:
-    desc: Step 2 - Import Chessmaster assets from CM_DIR into assets/cm
+    desc: Step 1 - Import Chessmaster assets from CM_DIR into assets/cm
     cmds:
       - echo "CM_DIR=${CM_DIR}"
       - test -n "${CM_DIR}"
       - mkdir -p assets/cm/books
       - mkdir -p assets/cm/personalities
-      - cp "${CM_DIR}/TheKing350.exe" assets/cm/TheKing350.exe
       - cp -r "${CM_DIR}/Data/Opening Books/"* assets/cm/books/
       - cp -r "${CM_DIR}/Data/Personalities/"* assets/cm/personalities/
       - cd assets/cm/personalities && rm -f *#*
@@ -44,87 +42,51 @@ tasks:
         echo "correct hash: d3ef7f9453b372e094bac18ce262b442";
         echo "actual hash : $hash"'
     
-  import:kingwcr:
-    desc: Step 3 - Import the Work Clock King from KINGWCR_PATH into assets/cm
+  import:rook:
+    desc: Step 2 - Import Rook v1.0.0 for Alpine Linux x86_64
     cmds:
-      - test -n "${KINGWCR_PATH}"
-      - mkdir -p assets/cm
-      - cp "${KINGWCR_PATH}" assets/cm/KingWCR.exe
+      - |
+        set -e
+        binary=$(mktemp assets/.rook.XXXXXX)
+        trap 'rm -f "$binary"' EXIT
+        curl -fsSL --retry 3 -o "$binary" https://github.com/thinktt/rook/releases/download/v1.0.0/rook-1.0.0-linux-x86_64-static
+        printf '%s  %s\n' afe8546600a35d7a08ce90ac51d70e603fc2aa0b43861408f9a16d4e105eca00 "$binary" | sha256sum -c -
+        chmod 755 "$binary"
+        mv -f "$binary" assets/rook
 
   build:dist:
-    desc: Step 4 - Build dist/ with KingWCR and its Work Clock calibration
+    desc: Step 3 - Build dist/ with Rook, books, personalities, and worker tools
+    preconditions:
+      - sh: test -x assets/rook
+        msg: Run task import:rook first.
     cmds:
-      - task: build:dist:engine
-        vars: { BUILD_SCRIPT: build-kingwcr.sh }
+      - docker build -f Dockerfile.dist -t {{.DEPS_IMAGE}} .
+      - docker rm -f yowdeps-build || true
+      - docker run --name yowdeps-build {{.DEPS_IMAGE}}
+      - rm -rf dist
+      - docker cp yowdeps-build:/build/dist ./dist
+      - docker rm yowdeps-build
+      - cp assets/rook dist/rook
+      - cp -r fixtures dist/fixtures
+      - task gobuild
 
   build:image:
-    desc: Step 5 - Build the KingWCR image and tag it as latest and kingWCR
+    desc: Step 4 - Build the KingWCR image and tag it as latest and kingWCR
     cmds:
       - sh build/build-image.sh KingWCR "{{.MAIN_IMAGE_LOCAL}}" "{{.KINGWCR_IMAGE}}"
 
   build:deployment:
-    desc: Step 6 - Generate KingWCR Compose (WORKERS=N or WORKERS=all, default 1)
+    desc: Step 5 - Generate KingWCR Compose (WORKERS=N or WORKERS=all, default 1)
     cmds:
       - sh deploy/build-kingwcr.sh "{{.KINGWCR_IMAGE}}"
 
   deploy:
-    desc: Step 7 - Deploy the KingWCR workers
+    desc: Step 6 - Deploy the KingWCR workers
     preconditions:
       - sh: test -s deploy/compose.kingwcr.yaml
         msg: Run task build:deployment first.
     cmds:
       - docker compose --env-file .env -f deploy/compose.kingwcr.yaml up -d --remove-orphans
-
-  build:dist:king350:
-    desc: Build dist/ with King350 and its dev calibration
-    cmds:
-      - task: build:dist:engine
-        vars: { BUILD_SCRIPT: build-king350.sh }
-      - mkdir -p dist/king350-calibration
-      - cp calibration/king350/*.js calibration/king350/*.json dist/king350-calibration/
-      - cp -r calibration/king350/targets dist/king350-calibration/
-
-  build:image:king350:
-    desc: Build the King350 image and tag it as latest and yowking:king350
-    cmds:
-      - sh build/build-image.sh King350 "{{.MAIN_IMAGE_LOCAL}}" "{{.KING350_IMAGE}}"
-
-  turbo:off:king350:
-    desc: Disable CPU turbo on this Linux host now and at boot
-    cmds:
-      - sudo sh deploy/turbo-king350.sh off
-
-  turbo:on:king350:
-    desc: Enable CPU turbo on this Linux host now and at boot
-    cmds:
-      - sudo sh deploy/turbo-king350.sh on
-
-  build:deployment:king350:
-    desc: Generate pinned King350 Compose (WORKERS=N or WORKERS=all, default 1)
-    cmds:
-      - sh deploy/build-king350.sh "{{.KING350_IMAGE}}"
-
-  calibrate:king350:
-    desc: Calibrate King350 over NATS and save one clock file for this host
-    cmds:
-      - sh calibration/calibrate-king350.sh
-
-  deploy:king350:
-    desc: Deploy the pinned King350 workers with their calibrated clocks
-    cmds:
-      - sh deploy/deploy-king350.sh
-
-  build:dist:engine:
-    internal: true
-    cmds:
-      - docker build -f Dockerfile.dist -t {{.DEPS_IMAGE}} .
-      - docker rm -f yowdeps-build || true
-      - docker run --name yowdeps-build {{.DEPS_IMAGE}} ./scripts/{{.BUILD_SCRIPT}}
-      - rm -rf dist
-      - docker cp yowdeps-build:/build/dist ./dist
-      - docker rm yowdeps-build
-      - cp -r fixtures dist/fixtures
-      - task gobuild
 
   dexi:
     desc: For dev workflow, rebuild go binaries, rebuild container, run interactively
@@ -145,20 +107,17 @@ tasks:
       - |
         case "$(cat dist/king_version 2>/dev/null)" in
           KingWCR) image_task=build:image ;;
-          King350) image_task=build:image:king350 ;;
           *)
-            echo "Run task build:dist or task build:dist:king350 first." >&2
+            echo "Run task build:dist first." >&2
             exit 1
             ;;
         esac
         task gobuild && task "$image_task"
 
   gobuild:
-    desc: Build enginewrap and kingworker binaries into dist/
+    desc: Build the Linux x86_64 worker and CLI
     cmds:
-      - GOOS=windows GOARCH=386 go build -o dist/enginewrap.exe ./cmd/enginewrap
-      - GOOS=linux CGO_ENABLED=0 go build -o dist/kingworker ./cmd/kingworker
-      - GOOS=linux CGO_ENABLED=0 go build -o dist/kingctl ./cmd/kingctl
+      - GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o dist/ ./cmd/kingworker ./cmd/kingctl
 
   deploy:dev:
     desc: Start one dev yowking worker from deploy/compose.dev.yaml
@@ -184,13 +143,13 @@ tasks:
   clean:compose:
     desc: Remove generated compose files
     cmds:
-      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
+      - rm -f deploy/compose.kingwcr.yaml
 
   clean:dist:
     desc: Remove root dist/ and generated compose files
     cmds:
       - rm -rf dist
-      - rm -f deploy/compose.kingwcr.yaml deploy/compose.king350.yaml
+      - rm -f deploy/compose.kingwcr.yaml
 
   clean:cm:
     desc: Remove imported Chessmaster assets (assets/cm)
