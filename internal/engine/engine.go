@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -49,26 +48,8 @@ func GetMove(settings Settings) (MoveData, error) {
 	})
 	isVerboseMode = strings.EqualFold(os.Getenv("SHOULD_LOG_ENGINE"), "true")
 
-	cmd := exec.Command("./rook")
-
-	// Give Rook its own process group so the worker can kill it if quit hangs
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-
-	engine, err := cmd.StdinPipe()
+	engine, err := getEngine()
 	if err != nil {
-		log.Println(err)
-		return MoveData{}, err
-	}
-
-	engineOut, err := cmd.StdoutPipe()
-	if err != nil {
-		log.Println(err)
-		return MoveData{}, err
-	}
-
-	engineErr, err := cmd.StderrPipe()
-	if err != nil {
-		log.Println(err)
 		return MoveData{}, err
 	}
 
@@ -76,21 +57,14 @@ func GetMove(settings Settings) (MoveData, error) {
 	// buffer, keeps reader from getting stuck if worker times out
 	moveChan := make(chan engineMove, 1)
 
-	// start the engine
-	err = cmd.Start()
-	if err != nil {
-		errToGo := fmt.Errorf("cmd.Run() failed with %s", err)
-		return MoveData{}, errToGo
-	}
-
 	// handle the engine streams in real time
-	go readEngineOut(engineOut, moveChan, settings.StopId)
-	go readEngineErrs(engineErr)
-	go forwardUserCommands(engine)
+	go readEngineOut(engine.stdout, moveChan, settings.StopId)
+	go readEngineErrs(engine.stderr)
+	go forwardUserCommands(engine.stdin)
 
 	// from here if getMove() errors or completes be sure to stop the engine
 	defer func() {
-		stopEngine(engine, cmd, log)
+		stopEngine(engine.stdin, engine.cmd, log)
 	}()
 
 	// applyRandomSetting allows external settings to override
@@ -121,16 +95,18 @@ func GetMove(settings Settings) (MoveData, error) {
 	otimStr := fmt.Sprintf("otim %d\n", settings.ClockTime)
 
 	// send settings to the engine
-	engine.Write([]byte("xboard\n"))
-	engine.Write([]byte("post\n"))
-	engine.Write([]byte(timeStr))
-	engine.Write([]byte(otimStr))
-	engine.Write(buf.Bytes())
+	engine.stdin.Write([]byte("xboard\n"))
+	engine.stdin.Write([]byte("new\n"))
+	engine.stdin.Write([]byte("force\n"))
+	engine.stdin.Write([]byte("post\n"))
+	engine.stdin.Write([]byte(timeStr))
+	engine.stdin.Write([]byte(otimStr))
+	engine.stdin.Write(buf.Bytes())
 
 	// send all the moves to the engine
 	for _, move := range settings.Moves {
 		moveStr := fmt.Sprintf("%s\n", move)
-		engine.Write([]byte(moveStr))
+		engine.stdin.Write([]byte(moveStr))
 	}
 
 	// check for setup errors already reported by the engine before sending go
@@ -145,7 +121,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	}
 
 	// start the engine
-	engine.Write([]byte("go\n"))
+	engine.stdin.Write([]byte("go\n"))
 
 	moveData := waitForEngineMove(moveChan, moveTimeout)
 	return moveData, nil
