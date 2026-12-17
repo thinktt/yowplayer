@@ -101,6 +101,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	engine.stdin.Write([]byte(timeStr))
 	engine.stdin.Write([]byte(otimStr))
 	engine.stdin.Write(buf.Bytes())
+	engine.stdin.Write([]byte("king_seed 12345\n"))
 
 	// send all the moves to the engine
 	for _, move := range settings.Moves {
