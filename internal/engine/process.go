@@ -68,12 +68,6 @@ func getEngine() (*engineProcess, error) {
 	}
 	go readEngineErrs(activeEngine.stderr)
 
-	_, err = activeEngine.stdin.Write([]byte("xboard\n"))
-	if err != nil {
-		discardEngine()
-		return nil, fmt.Errorf("send xboard to Rook: %w", err)
-	}
-
 	return activeEngine, nil
 }
 
