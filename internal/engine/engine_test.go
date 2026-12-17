@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bufio"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,9 +41,10 @@ func TestReadEngineOutPublishesLatestCandidate(t *testing.T) {
 	log = logrus.New().WithField("test", true)
 	moveChan := make(chan engineMove, 1)
 
-	readEngineOut(strings.NewReader(
+	output := bufio.NewScanner(strings.NewReader(
 		"8 12 20 100 e4 e5\n9 18 35 200 Nf3 Nc6\n",
-	), moveChan, 0)
+	))
+	readEngineOut(output, moveChan, 0, false, log)
 
 	result := <-moveChan
 	if !result.isFinalUpdate {
