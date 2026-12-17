@@ -37,7 +37,7 @@ type engineMove struct {
 	isSearchComplete bool
 }
 
-func GetMove(settings Settings) (MoveData, error) {
+func GetMove(settings Settings, moveSeed uint32) (MoveData, error) {
 	engineLock.Lock()
 	defer engineLock.Unlock()
 
@@ -92,6 +92,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	// log.Println("clockTime: ", settings.ClockTime)
 	timeStr := fmt.Sprintf("time %d\n", settings.ClockTime)
 	otimStr := fmt.Sprintf("otim %d\n", settings.ClockTime)
+	seedStr := fmt.Sprintf("king_seed %d\n", moveSeed)
 
 	// send settings to the engine
 	engine.stdin.Write([]byte("xboard\n"))
@@ -101,6 +102,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	engine.stdin.Write([]byte(timeStr))
 	engine.stdin.Write([]byte(otimStr))
 	engine.stdin.Write(buf.Bytes())
+	engine.stdin.Write([]byte(seedStr))
 
 	// send all the moves to the engine
 	for _, move := range settings.Moves {
