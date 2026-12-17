@@ -64,6 +64,16 @@ func getEngine() (*engineProcess, error) {
 	return activeEngine, nil
 }
 
+// Close stops the active engine if a search started one
+func Close() {
+	engineLock.Lock()
+	defer engineLock.Unlock()
+
+	if activeEngine != nil {
+		discardEngine()
+	}
+}
+
 func discardEngine() {
 	stopEngine(activeEngine.stdin, activeEngine.cmd, log)
 	activeEngine = nil

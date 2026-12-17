@@ -12,6 +12,7 @@ import (
 
 	"github.com/thinktt/yowking/internal/books"
 	"github.com/thinktt/yowking/internal/booktester"
+	"github.com/thinktt/yowking/internal/engine"
 	"github.com/thinktt/yowking/internal/moves"
 	"github.com/thinktt/yowking/pkg/models"
 	"github.com/thinktt/yowking/pkg/personalities"
@@ -67,6 +68,8 @@ func printUsage() {
 }
 
 func runMoveCommand(commandArgs []string) error {
+	defer engine.Close()
+
 	moveRequestJSON, skipBookLookup, err := parseMoveCommandArgs(commandArgs)
 	if err != nil {
 		return err
