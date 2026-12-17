@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -21,7 +22,7 @@ import (
 type MoveData = models.MoveData
 type Settings = models.MoveReq
 
-var isVerboseMode = false
+var engineLock sync.Mutex
 var logger = logrus.New()
 var log *logrus.Entry
 
@@ -31,11 +32,15 @@ const (
 )
 
 type engineMove struct {
-	moveData      MoveData
-	isFinalUpdate bool
+	moveData         MoveData
+	isFinalUpdate    bool
+	isSearchComplete bool
 }
 
 func GetMove(settings Settings) (MoveData, error) {
+	engineLock.Lock()
+	defer engineLock.Unlock()
+
 	moveTimeout, err := getMoveTimeout()
 	if err != nil {
 		return MoveData{}, err
@@ -46,7 +51,7 @@ func GetMove(settings Settings) (MoveData, error) {
 		"gameId": settings.GameId,
 		"moveNo": len(settings.Moves),
 	})
-	isVerboseMode = strings.EqualFold(os.Getenv("SHOULD_LOG_ENGINE"), "true")
+	isVerboseMode := strings.EqualFold(os.Getenv("SHOULD_LOG_ENGINE"), "true")
 
 	engine, err := getEngine()
 	if err != nil {
@@ -57,15 +62,8 @@ func GetMove(settings Settings) (MoveData, error) {
 	// buffer, keeps reader from getting stuck if worker times out
 	moveChan := make(chan engineMove, 1)
 
-	// handle the engine streams in real time
-	go readEngineOut(engine.stdout, moveChan, settings.StopId)
-	go readEngineErrs(engine.stderr)
-	go forwardUserCommands(engine.stdin)
-
-	// from here if getMove() errors or completes be sure to stop the engine
-	defer func() {
-		stopEngine(engine.stdin, engine.cmd, log)
-	}()
+	// handle the move output in real time
+	go readEngineOut(engine.outScanner, moveChan, settings.StopId, isVerboseMode, log)
 
 	// applyRandomSetting allows external settings to override
 	// a cmp's randomness, useful for some testing purposes
@@ -87,6 +85,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	t := template.Must(template.New("pValsTemplate").Parse(cmpLoaderTemplate))
 	buf := &bytes.Buffer{}
 	if err := t.Execute(buf, settings.CmpVals); err != nil {
+		discardEngine()
 		return MoveData{}, err
 	}
 
@@ -114,6 +113,7 @@ func GetMove(settings Settings) (MoveData, error) {
 	case result := <-moveChan:
 		// having move Data right now means the engine didn't like the settings
 		if result.isFinalUpdate {
+			discardEngine()
 			return result.moveData, nil
 		}
 	default:
@@ -123,11 +123,14 @@ func GetMove(settings Settings) (MoveData, error) {
 	// start the engine
 	engine.stdin.Write([]byte("go\n"))
 
-	moveData := waitForEngineMove(moveChan, moveTimeout)
+	moveData, isSearchComplete := waitForEngineMove(moveChan, moveTimeout)
+	if !isSearchComplete {
+		discardEngine()
+	}
 	return moveData, nil
 }
 
-func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) MoveData {
+func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) (MoveData, bool) {
 	timer := time.NewTimer(moveTimeout)
 	defer timer.Stop()
 
@@ -136,7 +139,7 @@ func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) Mo
 		select {
 		case update := <-moveChan:
 			if update.isFinalUpdate {
-				return update.moveData
+				return update.moveData, update.isSearchComplete
 			}
 
 			if hasMove(update.moveData) {
@@ -144,7 +147,7 @@ func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) Mo
 			}
 
 		case <-timer.C:
-			return makeTimeoutResponse(latestCandidate, moveTimeout)
+			return makeTimeoutResponse(latestCandidate, moveTimeout), false
 		}
 	}
 }
@@ -217,10 +220,10 @@ func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
 	log.Println("engine closed")
 }
 
-func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
-	s := bufio.NewScanner(r)
+func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVerboseMode bool, log *logrus.Entry) {
 	moveCandidate := MoveData{}
 	isFinalUpdate := false
+	isSearchComplete := false
 
 	for s.Scan() {
 		engineLine := s.Text()
@@ -242,6 +245,7 @@ func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 		if strings.Contains(engineLine, "move") && len(words) == 2 {
 			moveCandidate.CoordinateMove = strings.Fields(engineLine)[1]
 			isFinalUpdate = true
+			isSearchComplete = true
 			break
 		}
 
@@ -269,8 +273,9 @@ func readEngineOut(r io.Reader, moveChan chan engineMove, stopId int) {
 		moveCandidate.Err = &errStr
 	}
 	sendLatestEngineMove(moveChan, engineMove{
-		moveData:      moveCandidate,
-		isFinalUpdate: true,
+		moveData:         moveCandidate,
+		isFinalUpdate:    true,
+		isSearchComplete: isSearchComplete,
 	})
 }
 
@@ -292,10 +297,10 @@ func readEngineErrs(r io.Reader) {
 	s := bufio.NewScanner(r)
 	for s.Scan() {
 		engineLine := s.Text()
-		log.Error("Engine ERR:", engineLine)
+		logger.Error("Engine ERR:", engineLine)
 	}
 	if err := s.Err(); err != nil {
-		log.WithError(err).Error("failed to read engine error output")
+		logger.WithError(err).Error("failed to read engine error output")
 	}
 }
 
@@ -324,17 +329,6 @@ func parseMoveLine(words []string) (MoveData, error) {
 	}
 
 	return moveData, nil
-}
-
-func forwardUserCommands(engine io.WriteCloser) {
-	s := bufio.NewScanner(os.Stdin)
-	for s.Scan() {
-		line := s.Text()
-		engine.Write([]byte(line + "\n"))
-	}
-	if err := s.Err(); err != nil {
-		logger.WithError(err).Error("failed to read user commands")
-	}
 }
 
 func applyRandomSetting(settings *Settings) {

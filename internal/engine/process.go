@@ -1,20 +1,28 @@
 package engine
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os/exec"
 	"syscall"
 )
 
+var activeEngine *engineProcess
+
 type engineProcess struct {
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	stdout io.ReadCloser
-	stderr io.ReadCloser
+	cmd        *exec.Cmd
+	stdin      io.WriteCloser
+	stdout     io.ReadCloser
+	stderr     io.ReadCloser
+	outScanner *bufio.Scanner
 }
 
 func getEngine() (*engineProcess, error) {
+	if activeEngine != nil {
+		return activeEngine, nil
+	}
+
 	cmd := exec.Command("./rook")
 
 	// Give Rook its own process group so the worker can kill it if quit hangs
@@ -45,11 +53,18 @@ func getEngine() (*engineProcess, error) {
 		return nil, errToGo
 	}
 
-	process := &engineProcess{
-		cmd:    cmd,
-		stdin:  engine,
-		stdout: engineOut,
-		stderr: engineErr,
+	activeEngine = &engineProcess{
+		cmd:        cmd,
+		stdin:      engine,
+		stdout:     engineOut,
+		stderr:     engineErr,
+		outScanner: bufio.NewScanner(engineOut),
 	}
-	return process, nil
+	go readEngineErrs(activeEngine.stderr)
+	return activeEngine, nil
+}
+
+func discardEngine() {
+	stopEngine(activeEngine.stdin, activeEngine.cmd, log)
+	activeEngine = nil
 }
