@@ -6,7 +6,6 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
-	"time"
 
 	chess "github.com/corentings/chess/v2"
 	"github.com/thinktt/yowking/pkg/models"
@@ -74,7 +73,7 @@ func HeavyMoveFromFEN(fen, bookName string) (string, error) {
 		return "", ErrNoBookMove
 	}
 
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	r := rand.New(rand.NewSource(12345))
 	return weighted[r.Intn(len(weighted))], nil
 }
 
