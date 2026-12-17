@@ -20,29 +20,57 @@ func TestDeriveMoveSeed(t *testing.T) {
 		{gameSeed: 4294967295, ply: 3, want: 3844520343},
 	}
 	for _, test := range tests {
-		got := deriveMoveSeed(test.gameSeed, test.ply)
+		got := deriveMoveSeed(&test.gameSeed, test.ply)
 		if got != test.want {
 			t.Errorf("deriveMoveSeed(%d, %d) = %d, want %d", test.gameSeed, test.ply, got, test.want)
 		}
 	}
 }
 
-func TestMoveReqWithoutGameSeedGetsFreshMoveSeeds(t *testing.T) {
+func TestMoveReqWithZeroGameSeedIsDeterministic(t *testing.T) {
 	var request models.MoveReq
-	err := json.Unmarshal([]byte(`{"moves":["e2e4"]}`), &request)
+	err := json.Unmarshal([]byte(`{"gameSeed":0}`), &request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if request.GameSeed != 0 {
-		t.Fatalf("missing game seed decoded as %d, want 0", request.GameSeed)
+	if request.GameSeed == nil || *request.GameSeed != 0 {
+		t.Fatal("expected an explicit game seed of zero")
 	}
 
-	seeds := make(map[uint32]bool)
-	for range 8 {
-		moveSeed := deriveMoveSeed(request.GameSeed, len(request.Moves))
-		seeds[moveSeed] = true
+	const want uint32 = 2065550767
+	got := deriveMoveSeed(request.GameSeed, len(request.Moves))
+	if got != want {
+		t.Errorf("move seed = %d, want %d", got, want)
 	}
-	if len(seeds) < 2 {
-		t.Fatal("seedless requests all received the same move seed")
+}
+
+func TestMoveReqWithoutGameSeedGetsFreshMoveSeeds(t *testing.T) {
+	tests := []struct {
+		name string
+		json string
+	}{
+		{name: "omitted", json: `{"moves":["e2e4"]}`},
+		{name: "null", json: `{"moves":["e2e4"],"gameSeed":null}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var request models.MoveReq
+			err := json.Unmarshal([]byte(test.json), &request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if request.GameSeed != nil {
+				t.Fatal("expected no game seed")
+			}
+
+			seeds := make(map[uint32]bool)
+			for range 8 {
+				moveSeed := deriveMoveSeed(request.GameSeed, len(request.Moves))
+				seeds[moveSeed] = true
+			}
+			if len(seeds) < 2 {
+				t.Fatal("seedless requests all received the same move seed")
+			}
+		})
 	}
 }

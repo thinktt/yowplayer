@@ -71,8 +71,9 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	return moveData, nil
 }
 
-func deriveMoveSeed(gameSeed uint32, ply int) uint32 {
-	if gameSeed == 0 {
+func deriveMoveSeed(gameSeed *uint32, ply int) uint32 {
+	// Only requests without a game seed get a fresh seed. Zero is a valid game seed
+	if gameSeed == nil {
 		var seed [4]byte
 		rand.Read(seed[:])
 		return binary.BigEndian.Uint32(seed[:])
@@ -80,7 +81,7 @@ func deriveMoveSeed(gameSeed uint32, ply int) uint32 {
 
 	// SplitMix64 spreads nearby game seeds and plies evenly across the seed range
 	// with less work than SHA-256. Keep this stable for replay
-	x := uint64(gameSeed)<<32 | uint64(uint32(ply))
+	x := uint64(*gameSeed)<<32 | uint64(uint32(ply))
 	x += 0x9e3779b97f4a7c15
 	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
 	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
