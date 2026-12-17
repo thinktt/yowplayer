@@ -19,10 +19,16 @@ type engineProcess struct {
 }
 
 func getEngine() (*engineProcess, error) {
+	// Check the cached engine with xboard in case Rook exited between searches
 	if activeEngine != nil {
-		return activeEngine, nil
+		_, err := activeEngine.stdin.Write([]byte("xboard\n"))
+		if err == nil {
+			return activeEngine, nil
+		}
+		discardEngine()
 	}
 
+	// there is no active engine so let's create one
 	cmd := exec.Command("./rook")
 
 	// Give Rook its own process group so the worker can kill it if quit hangs
@@ -61,6 +67,13 @@ func getEngine() (*engineProcess, error) {
 		outScanner: bufio.NewScanner(engineOut),
 	}
 	go readEngineErrs(activeEngine.stderr)
+
+	_, err = activeEngine.stdin.Write([]byte("xboard\n"))
+	if err != nil {
+		discardEngine()
+		return nil, fmt.Errorf("send xboard to Rook: %w", err)
+	}
+
 	return activeEngine, nil
 }
 

@@ -94,7 +94,6 @@ func GetMove(settings Settings) (MoveData, error) {
 	otimStr := fmt.Sprintf("otim %d\n", settings.ClockTime)
 
 	// send settings to the engine
-	engine.stdin.Write([]byte("xboard\n"))
 	engine.stdin.Write([]byte("new\n"))
 	engine.stdin.Write([]byte("force\n"))
 	engine.stdin.Write([]byte("post\n"))
