@@ -20,8 +20,8 @@ type BookMove struct {
 var ErrNoBookMove = errors.New("no book move")
 
 // GetMove applies the provided move list and returns a weighted-random move from the named book.
-func GetMove(moves []string, bookName string) (models.MoveData, error) {
-	move, err := HeavyMoveFromMoves(moves, bookName)
+func GetMove(moves []string, bookName string, moveSeed uint32) (models.MoveData, error) {
+	move, err := HeavyMoveFromMoves(moves, bookName, moveSeed)
 	if err != nil {
 		errStr := err.Error()
 		return models.MoveData{Err: &errStr}, err
@@ -34,12 +34,12 @@ func GetMove(moves []string, bookName string) (models.MoveData, error) {
 	}, nil
 }
 
-func HeavyMoveFromMoves(moves []string, bookName string) (string, error) {
+func HeavyMoveFromMoves(moves []string, bookName string, moveSeed uint32) (string, error) {
 	fen, err := FENFromMoves(moves)
 	if err != nil {
 		return "", err
 	}
-	return HeavyMoveFromFEN(fen, bookName)
+	return HeavyMoveFromFEN(fen, bookName, moveSeed)
 }
 
 // FENFromMoves applies a move list from the initial position and returns the resulting FEN.
@@ -54,7 +54,7 @@ func FENFromMoves(moves []string) (string, error) {
 }
 
 // HeavyMoveFromFEN selects a weighted-random move, ignoring zero-weight entries.
-func HeavyMoveFromFEN(fen, bookName string) (string, error) {
+func HeavyMoveFromFEN(fen, bookName string, moveSeed uint32) (string, error) {
 	bookMoves, err := GetAllBookMoves(fen, bookName)
 	if err != nil {
 		return "", err
@@ -73,7 +73,7 @@ func HeavyMoveFromFEN(fen, bookName string) (string, error) {
 		return "", ErrNoBookMove
 	}
 
-	r := rand.New(rand.NewSource(12345))
+	r := rand.New(rand.NewSource(int64(moveSeed)))
 	return weighted[r.Intn(len(weighted))], nil
 }
 

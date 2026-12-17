@@ -1,6 +1,9 @@
 package moves
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 
 	"github.com/sirupsen/logrus"
@@ -25,10 +28,12 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	}
 	logContext.Println("playing as", cmp.Name, "using book", cmp.Book)
 
+	moveSeed := deriveMoveSeed(moveReq.GameSeed, len(moveReq.Moves))
+
 	if moveReq.ShouldSkipBook {
 		logContext.Println("shouldSkipBook is set, skipping book check")
 	} else {
-		bookMove, err := books.GetMove(moveReq.Moves, cmp.Book)
+		bookMove, err := books.GetMove(moveReq.Moves, cmp.Book, moveSeed)
 		if err == nil {
 			bookMove.GameId = moveReq.GameId
 			bookMove.WorkerTag = moveReq.WorkerTag
@@ -47,7 +52,7 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 		logContext.Println("using manual clock time:", settings.ClockTime)
 	}
 
-	moveData, err := engine.GetMove(settings)
+	moveData, err := engine.GetMove(settings, moveSeed)
 	if err != nil {
 		logContext.Error("There was ane error getting the move: ", err)
 		return models.MoveData{}, err
@@ -65,4 +70,19 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 
 	logContext.Println("move received from engine:", moveData.CoordinateMove)
 	return moveData, nil
+}
+
+func deriveMoveSeed(gameSeed uint32, ply int) uint32 {
+	if gameSeed == 0 {
+		var seed [4]byte
+		rand.Read(seed[:])
+		return binary.BigEndian.Uint32(seed[:])
+	}
+
+	// Keep the encoding stable so saved game seeds replay the same moves
+	var input [12]byte
+	binary.BigEndian.PutUint32(input[:4], gameSeed)
+	binary.BigEndian.PutUint64(input[4:], uint64(ply))
+	digest := sha256.Sum256(input[:])
+	return binary.BigEndian.Uint32(digest[:4])
 }

@@ -28,7 +28,7 @@ done
 	t.Chdir(dir)
 	t.Setenv("ENGINE_MOVE_TIMEOUT", "250ms")
 
-	move, err := GetMove(models.MoveReq{GameId: "test"})
+	move, err := GetMove(models.MoveReq{GameId: "test"}, 12345)
 	if err != nil {
 		t.Fatal(err)
 	}
