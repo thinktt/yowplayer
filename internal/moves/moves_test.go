@@ -13,11 +13,11 @@ func TestDeriveMoveSeed(t *testing.T) {
 		ply      int
 		want     uint32
 	}{
-		{gameSeed: 12345, ply: 0, want: 2940642956},
-		{gameSeed: 12345, ply: 3, want: 4227900352},
-		{gameSeed: 12345, ply: 4, want: 698358027},
-		{gameSeed: 54321, ply: 3, want: 1701402713},
-		{gameSeed: 4294967295, ply: 3, want: 331836489},
+		{gameSeed: 12345, ply: 0, want: 2767392447},
+		{gameSeed: 12345, ply: 3, want: 3524426723},
+		{gameSeed: 12345, ply: 4, want: 1604390134},
+		{gameSeed: 54321, ply: 3, want: 579989283},
+		{gameSeed: 4294967295, ply: 3, want: 3844520343},
 	}
 	for _, test := range tests {
 		got := deriveMoveSeed(test.gameSeed, test.ply)

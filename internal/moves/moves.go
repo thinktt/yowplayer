@@ -2,7 +2,6 @@ package moves
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 
@@ -79,10 +78,13 @@ func deriveMoveSeed(gameSeed uint32, ply int) uint32 {
 		return binary.BigEndian.Uint32(seed[:])
 	}
 
-	// Keep the encoding stable so saved game seeds replay the same moves
-	var input [12]byte
-	binary.BigEndian.PutUint32(input[:4], gameSeed)
-	binary.BigEndian.PutUint64(input[4:], uint64(ply))
-	digest := sha256.Sum256(input[:])
-	return binary.BigEndian.Uint32(digest[:4])
+	// SplitMix64 spreads nearby game seeds and plies evenly across the seed range
+	// with less work than SHA-256. Keep this stable for replay
+	x := uint64(gameSeed)<<32 | uint64(uint32(ply))
+	x += 0x9e3779b97f4a7c15
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	x ^= x >> 31
+
+	return uint32(x)
 }
