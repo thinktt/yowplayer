@@ -265,6 +265,7 @@ func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVer
 		sendLatestEngineMove(moveChan, engineMove{moveData: moveCandidate})
 
 		// if the move line is the stopId move line, break and send this move
+		// Zero means no requested stop, even if Rook posts a zero SearchID
 		if stopId != 0 && *moveData.SearchID == stopId {
 			log.Println("engine found stopId, move:", moveData.AlgebraMove)
 			isFinalUpdate = true
@@ -275,14 +276,14 @@ func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVer
 		log.WithError(err).Error("failed to read engine output")
 	}
 
-	if !isFinalUpdate {
-		if hasMove(moveCandidate) {
-			warning := "engine output closed before the final move; using latest analysis move"
-			moveCandidate.Warning = &warning
-		} else {
-			errStr := "engine output closed before producing a move"
-			moveCandidate.Err = &errStr
-		}
+	hasCandidate := hasMove(moveCandidate)
+	if !isFinalUpdate && hasCandidate {
+		warning := "engine output closed before the final move; using latest analysis move"
+		moveCandidate.Warning = &warning
+	}
+	if !isFinalUpdate && !hasCandidate {
+		errStr := "engine output closed before producing a move"
+		moveCandidate.Err = &errStr
 	}
 	sendLatestEngineMove(moveChan, engineMove{
 		moveData:         moveCandidate,
