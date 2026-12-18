@@ -6,6 +6,7 @@ type MoveReq struct {
 	CmpName        string   `json:"cmpName" binding:"required,alphanum,max=15"`
 	GameId         string   `json:"gameId" binding:"required,alphanum,max=15"`
 	GameSeed       *uint32  `json:"gameSeed,omitempty"`
+	MoveSeed       *uint32  `json:"moveSeed,omitempty"`
 	WorkerTag      string   `json:"workerTag,omitempty"`
 	ApiTag         string   `json:"apiTag,omitempty"`
 	StopId         int      `json:"stopId" binding:"omitempty,alphanum,max=15"`

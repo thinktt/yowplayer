@@ -28,7 +28,13 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	}
 	logContext.Println("playing as", cmp.Name, "using book", cmp.Book)
 
-	moveSeed := deriveMoveSeed(moveReq.GameSeed, len(moveReq.Moves))
+	// Diagnostic requests can supply the seed to use for this move
+	var moveSeed uint32
+	if moveReq.MoveSeed != nil {
+		moveSeed = *moveReq.MoveSeed
+	} else {
+		moveSeed = deriveMoveSeed(moveReq.GameSeed, len(moveReq.Moves))
+	}
 	platform := runtime.GOOS + "/" + runtime.GOARCH
 
 	if moveReq.ShouldSkipBook {
