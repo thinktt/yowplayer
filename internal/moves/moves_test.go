@@ -7,7 +7,7 @@ import (
 	"github.com/thinktt/yowking/pkg/models"
 )
 
-func TestDeriveMoveSeed(t *testing.T) {
+func TestGetMoveSeed(t *testing.T) {
 	tests := []struct {
 		gameSeed uint32
 		ply      int
@@ -20,10 +20,19 @@ func TestDeriveMoveSeed(t *testing.T) {
 		{gameSeed: 4294967295, ply: 3, want: 3844520343},
 	}
 	for _, test := range tests {
-		got := deriveMoveSeed(&test.gameSeed, test.ply)
+		got := getMoveSeed(&test.gameSeed, nil, test.ply)
 		if got != test.want {
-			t.Errorf("deriveMoveSeed(%d, %d) = %d, want %d", test.gameSeed, test.ply, got, test.want)
+			t.Errorf("getMoveSeed(%d, nil, %d) = %d, want %d", test.gameSeed, test.ply, got, test.want)
 		}
+	}
+}
+
+func TestGetMoveSeedPrefersExplicitZero(t *testing.T) {
+	gameSeed := uint32(12345)
+	moveSeed := uint32(0)
+	got := getMoveSeed(&gameSeed, &moveSeed, 3)
+	if got != moveSeed {
+		t.Errorf("getMoveSeed() = %d, want %d", got, moveSeed)
 	}
 }
 
@@ -38,7 +47,7 @@ func TestMoveReqWithZeroGameSeedIsDeterministic(t *testing.T) {
 	}
 
 	const want uint32 = 2065550767
-	got := deriveMoveSeed(request.GameSeed, len(request.Moves))
+	got := getMoveSeed(request.GameSeed, request.MoveSeed, len(request.Moves))
 	if got != want {
 		t.Errorf("move seed = %d, want %d", got, want)
 	}
@@ -65,7 +74,7 @@ func TestMoveReqWithoutGameSeedGetsFreshMoveSeeds(t *testing.T) {
 
 			seeds := make(map[uint32]bool)
 			for range 8 {
-				moveSeed := deriveMoveSeed(request.GameSeed, len(request.Moves))
+				moveSeed := getMoveSeed(request.GameSeed, request.MoveSeed, len(request.Moves))
 				seeds[moveSeed] = true
 			}
 			if len(seeds) < 2 {
