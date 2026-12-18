@@ -31,6 +31,7 @@ trap 'rm -f "$output"' EXIT
     WORKER_TAG: ${WORKER_TAG:-}
     ENGINE_MOVE_TIMEOUT: ${ENGINE_MOVE_TIMEOUT:-}
     SHOULD_LOG_ENGINE: ${SHOULD_LOG_ENGINE:-}
+    CACHE_ALL_BOOKS: "true"
   pids_limit: 8192
   restart: always
   networks:

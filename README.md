@@ -34,8 +34,9 @@ NATS_TOKEN=your-dev-nats-token
 
 `CM_DIR` is used by `task import:cm`. Use the same `NATS_TOKEN` as your NATS server. The Compose files default to `nats:4222`. Set `NATS_URL` if your server is elsewhere, or `WORKER_TAG` if you want the workers to listen on a specific queue. `ENGINE_MOVE_TIMEOUT` defaults to `15m`. Set `SHOULD_LOG_ENGINE=true` to see Rook’s search output in the worker logs.
 
-Worker containers preload all opening books by default. Set
-`CACHE_ALL_BOOKS=false` in the container environment to load one book at a time.
+Workers load one book at a time by default. Set `CACHE_ALL_BOOKS=true` in
+the container environment to preload all books at startup. The Compose file
+from `task build:deployment` sets this for the server workers.
 
 ## Build and Deploy
 
