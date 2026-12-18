@@ -29,7 +29,7 @@ func getEngine() (*engineProcess, error) {
 	}
 
 	// there is no active engine so let's create one
-	cmd := exec.Command("./rook", "--diagnostic-seed-command")
+	cmd := exec.Command("./rook", "--diagnostic-seed-command", "--work-clock-post=work")
 
 	// Give Rook its own process group so the worker can kill it if quit hangs
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
