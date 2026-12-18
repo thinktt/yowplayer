@@ -76,13 +76,13 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 }
 
 func getMoveSeed(moveReq models.MoveReq) uint32 {
-	moveSeed := moveReq.MoveSeed
+	moveSeedOverride := moveReq.MoveSeedOverride
 	gameSeed := moveReq.GameSeed
 	ply := len(moveReq.Moves)
 
 	// Diagnostic requests can supply the seed to use for this move
-	if moveSeed != nil {
-		return *moveSeed
+	if moveSeedOverride != nil {
+		return *moveSeedOverride
 	}
 
 	// Only requests without a game seed get a fresh seed. Zero is a valid game seed

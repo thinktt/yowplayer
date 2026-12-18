@@ -2,19 +2,19 @@ package models
 
 // MoveReq is the worker request contract used by rookworker.
 type MoveReq struct {
-	Moves          []string `json:"moves" binding:"required,dive,alphanum,min=4,max=5"`
-	CmpName        string   `json:"cmpName" binding:"required,alphanum,max=15"`
-	GameId         string   `json:"gameId" binding:"required,alphanum,max=15"`
-	GameSeed       *uint32  `json:"gameSeed,omitempty"`
-	MoveSeed       *uint32  `json:"moveSeed,omitempty"`
-	WorkerTag      string   `json:"workerTag,omitempty"`
-	ApiTag         string   `json:"apiTag,omitempty"`
-	StopId         int      `json:"stopId" binding:"omitempty,alphanum,max=15"`
-	ClockTime      int      `json:"clockTime" binding:"omitempty,alphanum,max=15"`
-	RandomIsOff    bool     `json:"randomIsOff"`
-	RandomOverride *int     `json:"randomOverride,omitempty"`
-	ShouldSkipBook bool     `json:"shouldSkipBook"`
-	CmpVals        CmpVals  `json:"-"`
+	Moves            []string `json:"moves" binding:"required,dive,alphanum,min=4,max=5"`
+	CmpName          string   `json:"cmpName" binding:"required,alphanum,max=15"`
+	GameId           string   `json:"gameId" binding:"required,alphanum,max=15"`
+	GameSeed         *uint32  `json:"gameSeed,omitempty"`
+	MoveSeedOverride *uint32  `json:"moveSeedOverride,omitempty"`
+	WorkerTag        string   `json:"workerTag,omitempty"`
+	ApiTag           string   `json:"apiTag,omitempty"`
+	StopId           int      `json:"stopId" binding:"omitempty,alphanum,max=15"`
+	ClockTime        int      `json:"clockTime" binding:"omitempty,alphanum,max=15"`
+	RandomIsOff      bool     `json:"randomIsOff"`
+	RandomOverride   *int     `json:"randomOverride,omitempty"`
+	ShouldSkipBook   bool     `json:"shouldSkipBook"`
+	CmpVals          CmpVals  `json:"-"`
 }
 
 // CmpVals are the King engine personality tuning parameters.

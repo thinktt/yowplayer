@@ -31,7 +31,7 @@ func TestGetMoveSeed(t *testing.T) {
 func TestGetMoveSeedPrefersExplicitZero(t *testing.T) {
 	gameSeed := uint32(12345)
 	moveSeed := uint32(0)
-	got := getMoveSeed(models.MoveReq{GameSeed: &gameSeed, MoveSeed: &moveSeed})
+	got := getMoveSeed(models.MoveReq{GameSeed: &gameSeed, MoveSeedOverride: &moveSeed})
 	if got != moveSeed {
 		t.Errorf("getMoveSeed() = %d, want %d", got, moveSeed)
 	}
