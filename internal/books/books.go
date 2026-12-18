@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	chess "github.com/corentings/chess/v2"
@@ -24,6 +25,7 @@ var ErrNoBookMove = errors.New("no book move")
 
 var cachedBooks = make(map[string]*chess.PolyglotBook)
 var bookCacheLock sync.Mutex
+var allBookOn bool
 
 // GetMove applies the provided move list and returns a weighted-random move from the named book.
 func GetMove(moves []string, bookName string, moveSeed uint32) (models.MoveData, error) {
@@ -112,6 +114,36 @@ func GetAllBookMoves(fen, bookName string) ([]BookMove, error) {
 	return moves, nil
 }
 
+// PreloadBooks loads all opening books before the worker starts taking requests.
+func PreloadBooks() error {
+	entries, err := os.ReadDir(booksDir)
+	if err != nil {
+		return fmt.Errorf("read books directory %q: %w", booksDir, err)
+	}
+
+	loadedBooks := make(map[string]*chess.PolyglotBook)
+	for _, entry := range entries {
+		bookName := entry.Name()
+
+		// skip anything that's a dir or not a book bin file
+		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(bookName), ".bin") {
+			continue
+		}
+
+		book, err := loadBook(bookName)
+		if err != nil {
+			return err
+		}
+		loadedBooks[bookName] = book
+	}
+
+	bookCacheLock.Lock()
+	defer bookCacheLock.Unlock()
+	cachedBooks = loadedBooks
+	allBookOn = true
+	return nil
+}
+
 func getBook(bookName string) (*chess.PolyglotBook, error) {
 	bookCacheLock.Lock()
 	defer bookCacheLock.Unlock()
@@ -121,6 +153,21 @@ func getBook(bookName string) (*chess.PolyglotBook, error) {
 		return book, nil
 	}
 
+	book, err := loadBook(bookName)
+	if err != nil {
+		return nil, err
+	}
+
+	// if we're not caching all the books we're in lazy single book mode
+	// delete any books and just add the single new one
+	if !allBookOn {
+		clear(cachedBooks)
+	}
+	cachedBooks[bookName] = book
+	return book, nil
+}
+
+func loadBook(bookName string) (*chess.PolyglotBook, error) {
 	bookPath := filepath.Join(booksDir, bookName)
 
 	f, err := os.Open(bookPath)
@@ -129,11 +176,10 @@ func getBook(bookName string) (*chess.PolyglotBook, error) {
 	}
 	defer f.Close()
 
-	book, err = chess.LoadFromReader(f)
+	book, err := chess.LoadFromReader(f)
 	if err != nil {
 		return nil, fmt.Errorf("load polyglot book %q: %w", bookPath, err)
 	}
-	cachedBooks[bookName] = book
 	return book, nil
 }
 
