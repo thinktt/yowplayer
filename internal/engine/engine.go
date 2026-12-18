@@ -122,10 +122,15 @@ func GetMove(settings Settings, moveSeed uint32) (MoveData, error) {
 		log.Println("engine accepted the settings witouth error")
 	}
 
-	// start the engine
+	// measure the wait for the move, including any time spent before a fallback
+	searchStart := time.Now()
 	engine.stdin.Write([]byte("go\n"))
 
 	moveData, isSearchComplete := waitForEngineMove(moveChan, moveTimeout)
+	realTime := time.Since(searchStart).Milliseconds()
+	if hasMove(moveData) {
+		moveData.RealTime = &realTime
+	}
 	if !isSearchComplete {
 		discardEngine()
 	}
@@ -260,7 +265,7 @@ func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVer
 		sendLatestEngineMove(moveChan, engineMove{moveData: moveCandidate})
 
 		// if the move line is the stopId move line, break and send this move
-		if moveData.Id == stopId {
+		if stopId != 0 && *moveData.SearchID == stopId {
 			log.Println("engine found stopId, move:", moveData.AlgebraMove)
 			isFinalUpdate = true
 			break
@@ -270,9 +275,14 @@ func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVer
 		log.WithError(err).Error("failed to read engine output")
 	}
 
-	if !isFinalUpdate && !hasMove(moveCandidate) {
-		errStr := "engine output closed before producing a move"
-		moveCandidate.Err = &errStr
+	if !isFinalUpdate {
+		if hasMove(moveCandidate) {
+			warning := "engine output closed before the final move; using latest analysis move"
+			moveCandidate.Warning = &warning
+		} else {
+			errStr := "engine output closed before producing a move"
+			moveCandidate.Err = &errStr
+		}
 	}
 	sendLatestEngineMove(moveChan, engineMove{
 		moveData:         moveCandidate,
@@ -324,8 +334,8 @@ func parseMoveLine(words []string) (MoveData, error) {
 	moveData := MoveData{
 		Depth:          numbers[0],
 		Eval:           numbers[1],
-		Time:           numbers[2],
-		Id:             numbers[3],
+		WorkTime:       &numbers[2],
+		SearchID:       &numbers[3],
 		AlgebraMove:    words[4],
 		CoordinateMove: "",
 	}

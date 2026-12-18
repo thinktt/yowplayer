@@ -17,7 +17,7 @@ func TestGetMoveReturnsLatestPostAtTimeout(t *testing.T) {
 	engine := `#!/bin/sh
 while read -r command; do
     case "$command" in
-        go) printf '8 12 20 100 e4 e5\n9 18 35 200 Nf3 Nc6\n' ;;
+        go) printf '8 12 600000 100 e4 e5\n9 18 1050000 200 Nf3 Nc6\n' ;;
         quit) exit ;;
     esac
 done
@@ -32,8 +32,14 @@ done
 	if err != nil {
 		t.Fatal(err)
 	}
-	if move.AlgebraMove != "Nf3" || move.Id != 200 || move.Warning == nil || move.Err != nil {
+	if move.AlgebraMove != "Nf3" || move.Warning == nil || move.Err != nil {
 		t.Fatalf("expected the latest analysis move with a timeout warning, got %+v", move)
+	}
+	if move.WorkTime == nil || *move.WorkTime != 1050000 || move.SearchID == nil || *move.SearchID != 200 {
+		t.Fatalf("expected work time and search ID from the latest post, got %+v", move)
+	}
+	if move.RealTime == nil || *move.RealTime < 250 {
+		t.Fatalf("expected the elapsed wait to include the 250 ms timeout, got %+v", move)
 	}
 }
 
@@ -42,7 +48,7 @@ func TestReadEngineOutPublishesLatestCandidate(t *testing.T) {
 	moveChan := make(chan engineMove, 1)
 
 	output := bufio.NewScanner(strings.NewReader(
-		"8 12 20 100 e4 e5\n9 18 35 200 Nf3 Nc6\n",
+		"8 12 600000 100 e4 e5\n9 18 1050000 200 Nf3 Nc6\n",
 	))
 	readEngineOut(output, moveChan, 0, false, log)
 
@@ -53,8 +59,45 @@ func TestReadEngineOutPublishesLatestCandidate(t *testing.T) {
 	if result.moveData.AlgebraMove != "Nf3" {
 		t.Fatalf("latest move = %q, want %q", result.moveData.AlgebraMove, "Nf3")
 	}
-	if result.moveData.Id != 200 {
-		t.Fatalf("latest ID = %d, want 200", result.moveData.Id)
+	if result.moveData.SearchID == nil || *result.moveData.SearchID != 200 {
+		t.Fatalf("expected the latest search ID to be 200, got %+v", result.moveData)
+	}
+	if result.moveData.Warning == nil || result.isSearchComplete {
+		t.Fatal("expected an early return warning when the engine output ends before a final move")
+	}
+}
+
+func TestReadEngineOutKeepsSearchPostWithFinalMove(t *testing.T) {
+	log := logrus.New().WithField("test", true)
+	moveChan := make(chan engineMove, 1)
+	output := bufio.NewScanner(strings.NewReader("8 12 0 0 e4 e5\nmove e2e4\n"))
+
+	readEngineOut(output, moveChan, 0, false, log)
+
+	result := <-moveChan
+	move := result.moveData
+	if !result.isSearchComplete || move.CoordinateMove != "e2e4" || move.Warning != nil {
+		t.Fatalf("expected a completed search, got %+v", result)
+	}
+	if move.WorkTime == nil || *move.WorkTime != 0 || move.SearchID == nil || *move.SearchID != 0 {
+		t.Fatalf("expected the reported zero work time and search ID, got %+v", move)
+	}
+}
+
+func TestReadEngineOutStopsAtRequestedSearchID(t *testing.T) {
+	log := logrus.New().WithField("test", true)
+	moveChan := make(chan engineMove, 1)
+	output := bufio.NewScanner(strings.NewReader("8 12 600000 100 e4 e5\n9 18 1050000 200 Nf3 Nc6\nmove g1f3\n"))
+
+	readEngineOut(output, moveChan, 100, false, log)
+
+	result := <-moveChan
+	move := result.moveData
+	if result.isSearchComplete || move.AlgebraMove != "e4" || move.Warning != nil {
+		t.Fatalf("expected the candidate at the requested stop ID, got %+v", result)
+	}
+	if move.WorkTime == nil || *move.WorkTime != 600000 || move.SearchID == nil || *move.SearchID != 100 {
+		t.Fatalf("expected telemetry from the requested checkpoint, got %+v", move)
 	}
 }
 

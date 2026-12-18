@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"
+	"runtime"
 
 	"github.com/sirupsen/logrus"
 	"github.com/thinktt/yowking/internal/books"
@@ -11,6 +12,9 @@ import (
 	"github.com/thinktt/yowking/pkg/models"
 	"github.com/thinktt/yowking/pkg/personalities"
 )
+
+// rookVersion matches the release pinned by task import:rook
+const rookVersion = "1.0.0"
 
 // HandleMoveReq resolves a move request via book lookup first, then engine fallback.
 func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
@@ -28,12 +32,15 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	logContext.Println("playing as", cmp.Name, "using book", cmp.Book)
 
 	moveSeed := deriveMoveSeed(moveReq.GameSeed, len(moveReq.Moves))
+	platform := runtime.GOOS + "/" + runtime.GOARCH
 
 	if moveReq.ShouldSkipBook {
 		logContext.Println("shouldSkipBook is set, skipping book check")
 	} else {
 		bookMove, err := books.GetMove(moveReq.Moves, cmp.Book, moveSeed)
 		if err == nil {
+			bookMove.BookName = cmp.Book
+			bookMove.Platform = platform
 			bookMove.GameId = moveReq.GameId
 			bookMove.WorkerTag = moveReq.WorkerTag
 			logContext.Println("book move found:", bookMove.CoordinateMove)
@@ -64,6 +71,9 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 
 	moveData.WillAcceptDraw = personalities.GetDrawEval(moveData.Eval, settings)
 	moveData.Type = "engine"
+	moveData.Platform = platform
+	moveData.Engine = "rook"
+	moveData.EngineVersion = rookVersion
 	moveData.GameId = moveReq.GameId
 	moveData.WorkerTag = moveReq.WorkerTag
 
