@@ -154,6 +154,9 @@ func runBookCommand(commandArgs []string) error {
 	if err != nil {
 		return err
 	}
+	if err := os.Chdir(binaryDirectoryPath); err != nil {
+		return fmt.Errorf("change dir to %q: %w", binaryDirectoryPath, err)
+	}
 	booktesterArgs := []string{bookSubcommand}
 	return booktester.Run(booktesterArgs, binaryDirectoryPath)
 }

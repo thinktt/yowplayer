@@ -17,6 +17,8 @@ type BookMove struct {
 	Weight uint16
 }
 
+const booksDir = "books"
+
 var ErrNoBookMove = errors.New("no book move")
 
 // GetMove applies the provided move list and returns a weighted-random move from the named book.
@@ -77,24 +79,11 @@ func HeavyMoveFromFEN(fen, bookName string, moveSeed uint32) (string, error) {
 	return weighted[r.Intn(len(weighted))], nil
 }
 
-// GetAllBookMoves loads a polyglot book from ./books/<bookName> and returns all moves for the FEN.
+// GetAllBookMoves returns all moves in the named book for the FEN.
 func GetAllBookMoves(fen, bookName string) ([]BookMove, error) {
-	return GetAllBookMovesFromDir(fen, "books", bookName)
-}
-
-// GetAllBookMovesFromDir loads a polyglot book from <booksDir>/<bookName> and returns all moves for the FEN.
-func GetAllBookMovesFromDir(fen, booksDir, bookName string) ([]BookMove, error) {
-	bookPath := filepath.Join(booksDir, bookName)
-
-	f, err := os.Open(bookPath)
+	book, err := getBook(bookName)
 	if err != nil {
-		return nil, fmt.Errorf("open polyglot book %q: %w", bookPath, err)
-	}
-	defer f.Close()
-
-	book, err := chess.LoadFromReader(f)
-	if err != nil {
-		return nil, fmt.Errorf("load polyglot book %q: %w", bookPath, err)
+		return nil, err
 	}
 
 	hasher := chess.NewChessHasher()
@@ -117,6 +106,22 @@ func GetAllBookMovesFromDir(fen, booksDir, bookName string) ([]BookMove, error) 
 	}
 
 	return moves, nil
+}
+
+func getBook(bookName string) (*chess.PolyglotBook, error) {
+	bookPath := filepath.Join(booksDir, bookName)
+
+	f, err := os.Open(bookPath)
+	if err != nil {
+		return nil, fmt.Errorf("open polyglot book %q: %w", bookPath, err)
+	}
+	defer f.Close()
+
+	book, err := chess.LoadFromReader(f)
+	if err != nil {
+		return nil, fmt.Errorf("load polyglot book %q: %w", bookPath, err)
+	}
+	return book, nil
 }
 
 func polyglotEntryToUCIMove(entry chess.PolyglotEntry) (string, error) {

@@ -165,7 +165,7 @@ func runFens(baseDir string) error {
 	for i, c := range cases {
 		logCaseStart(c)
 		start := time.Now()
-		moves, runErr := books.GetAllBookMovesFromDir(c.Source.FEN, absBooksDir, c.TestBook)
+		moves, runErr := books.GetAllBookMoves(c.Source.FEN, c.TestBook)
 		res := caseResult{
 			ID:          c.ID,
 			Scenario:    c.Scenario,
