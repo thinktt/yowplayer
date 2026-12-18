@@ -28,7 +28,7 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	}
 	logContext.Println("playing as", cmp.Name, "using book", cmp.Book)
 
-	moveSeed := deriveMoveSeed(moveReq.GameSeed, len(moveReq.Moves))
+	moveSeed := getMoveSeed(moveReq)
 	platform := runtime.GOOS + "/" + runtime.GOARCH
 
 	if moveReq.ShouldSkipBook {
@@ -75,7 +75,16 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	return moveData, nil
 }
 
-func deriveMoveSeed(gameSeed *uint32, ply int) uint32 {
+func getMoveSeed(moveReq models.MoveReq) uint32 {
+	moveSeedOverride := moveReq.MoveSeedOverride
+	gameSeed := moveReq.GameSeed
+	ply := len(moveReq.Moves)
+
+	// Diagnostic requests can supply the seed to use for this move
+	if moveSeedOverride != nil {
+		return *moveSeedOverride
+	}
+
 	// Only requests without a game seed get a fresh seed. Zero is a valid game seed
 	if gameSeed == nil {
 		var seed [4]byte
