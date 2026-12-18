@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"sync"
 
 	chess "github.com/corentings/chess/v2"
 	"github.com/thinktt/yowking/pkg/models"
@@ -20,6 +21,9 @@ type BookMove struct {
 const booksDir = "books"
 
 var ErrNoBookMove = errors.New("no book move")
+
+var cachedBooks = make(map[string]*chess.PolyglotBook)
+var bookCacheLock sync.Mutex
 
 // GetMove applies the provided move list and returns a weighted-random move from the named book.
 func GetMove(moves []string, bookName string, moveSeed uint32) (models.MoveData, error) {
@@ -109,6 +113,14 @@ func GetAllBookMoves(fen, bookName string) ([]BookMove, error) {
 }
 
 func getBook(bookName string) (*chess.PolyglotBook, error) {
+	bookCacheLock.Lock()
+	defer bookCacheLock.Unlock()
+
+	book, isCached := cachedBooks[bookName]
+	if isCached {
+		return book, nil
+	}
+
 	bookPath := filepath.Join(booksDir, bookName)
 
 	f, err := os.Open(bookPath)
@@ -117,10 +129,11 @@ func getBook(bookName string) (*chess.PolyglotBook, error) {
 	}
 	defer f.Close()
 
-	book, err := chess.LoadFromReader(f)
+	book, err = chess.LoadFromReader(f)
 	if err != nil {
 		return nil, fmt.Errorf("load polyglot book %q: %w", bookPath, err)
 	}
+	cachedBooks[bookName] = book
 	return book, nil
 }
 
