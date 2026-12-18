@@ -20,9 +20,10 @@ func TestGetMoveSeed(t *testing.T) {
 		{gameSeed: 4294967295, ply: 3, want: 3844520343},
 	}
 	for _, test := range tests {
-		got := getMoveSeed(&test.gameSeed, nil, test.ply)
+		request := models.MoveReq{GameSeed: &test.gameSeed, Moves: make([]string, test.ply)}
+		got := getMoveSeed(request)
 		if got != test.want {
-			t.Errorf("getMoveSeed(%d, nil, %d) = %d, want %d", test.gameSeed, test.ply, got, test.want)
+			t.Errorf("getMoveSeed(game seed %d, ply %d) = %d, want %d", test.gameSeed, test.ply, got, test.want)
 		}
 	}
 }
@@ -30,7 +31,7 @@ func TestGetMoveSeed(t *testing.T) {
 func TestGetMoveSeedPrefersExplicitZero(t *testing.T) {
 	gameSeed := uint32(12345)
 	moveSeed := uint32(0)
-	got := getMoveSeed(&gameSeed, &moveSeed, 3)
+	got := getMoveSeed(models.MoveReq{GameSeed: &gameSeed, MoveSeed: &moveSeed})
 	if got != moveSeed {
 		t.Errorf("getMoveSeed() = %d, want %d", got, moveSeed)
 	}
@@ -47,7 +48,7 @@ func TestMoveReqWithZeroGameSeedIsDeterministic(t *testing.T) {
 	}
 
 	const want uint32 = 2065550767
-	got := getMoveSeed(request.GameSeed, request.MoveSeed, len(request.Moves))
+	got := getMoveSeed(request)
 	if got != want {
 		t.Errorf("move seed = %d, want %d", got, want)
 	}
@@ -74,7 +75,7 @@ func TestMoveReqWithoutGameSeedGetsFreshMoveSeeds(t *testing.T) {
 
 			seeds := make(map[uint32]bool)
 			for range 8 {
-				moveSeed := getMoveSeed(request.GameSeed, request.MoveSeed, len(request.Moves))
+				moveSeed := getMoveSeed(request)
 				seeds[moveSeed] = true
 			}
 			if len(seeds) < 2 {
