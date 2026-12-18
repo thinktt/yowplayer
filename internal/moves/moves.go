@@ -13,9 +13,6 @@ import (
 	"github.com/thinktt/yowking/pkg/personalities"
 )
 
-// rookVersion matches the release pinned by task import:rook
-const rookVersion = "1.0.0"
-
 // HandleMoveReq resolves a move request via book lookup first, then engine fallback.
 func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	logContext := logrus.WithFields(logrus.Fields{
@@ -39,7 +36,6 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	} else {
 		bookMove, err := books.GetMove(moveReq.Moves, cmp.Book, moveSeed)
 		if err == nil {
-			bookMove.BookName = cmp.Book
 			bookMove.Platform = platform
 			bookMove.GameId = moveReq.GameId
 			bookMove.WorkerTag = moveReq.WorkerTag
@@ -72,8 +68,6 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	moveData.WillAcceptDraw = personalities.GetDrawEval(moveData.Eval, settings)
 	moveData.Type = "engine"
 	moveData.Platform = platform
-	moveData.Engine = "rook"
-	moveData.EngineVersion = rookVersion
 	moveData.GameId = moveReq.GameId
 	moveData.WorkerTag = moveReq.WorkerTag
 
