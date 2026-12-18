@@ -32,9 +32,9 @@ const (
 )
 
 type engineMove struct {
-	moveData             MoveData
-	isFinalUpdate        bool
-	searchDidNotComplete bool
+	moveData         MoveData
+	isFinalUpdate    bool
+	searchIsComplete bool
 }
 
 func GetMove(settings Settings, moveSeed uint32) (MoveData, error) {
@@ -126,7 +126,7 @@ func GetMove(settings Settings, moveSeed uint32) (MoveData, error) {
 	searchStart := time.Now()
 	engine.stdin.Write([]byte("go\n"))
 
-	moveData, searchDidNotComplete := waitForEngineMove(moveChan, moveTimeout)
+	moveData, searchIsComplete := waitForEngineMove(moveChan, moveTimeout)
 	realTime := time.Since(searchStart).Milliseconds()
 
 	// Record move timing only when we have a move to return
@@ -135,7 +135,7 @@ func GetMove(settings Settings, moveSeed uint32) (MoveData, error) {
 	}
 
 	// Only reuse Rook after we read its final move
-	if searchDidNotComplete {
+	if !searchIsComplete {
 		discardEngine()
 	}
 
@@ -151,7 +151,7 @@ func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) (M
 		select {
 		case update := <-moveChan:
 			if update.isFinalUpdate {
-				return update.moveData, update.searchDidNotComplete
+				return update.moveData, update.searchIsComplete
 			}
 
 			if hasMove(update.moveData) {
@@ -159,7 +159,7 @@ func waitForEngineMove(moveChan <-chan engineMove, moveTimeout time.Duration) (M
 			}
 
 		case <-timer.C:
-			return makeTimeoutResponse(latestCandidate, moveTimeout), true
+			return makeTimeoutResponse(latestCandidate, moveTimeout), false
 		}
 	}
 }
@@ -235,7 +235,7 @@ func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
 func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVerboseMode bool, log *logrus.Entry) {
 	moveCandidate := MoveData{}
 	isFinalUpdate := false
-	searchDidNotComplete := true
+	searchIsComplete := false
 
 	for s.Scan() {
 		engineLine := s.Text()
@@ -257,7 +257,7 @@ func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVer
 		if strings.Contains(engineLine, "move") && len(words) == 2 {
 			moveCandidate.CoordinateMove = strings.Fields(engineLine)[1]
 			isFinalUpdate = true
-			searchDidNotComplete = false
+			searchIsComplete = true
 			break
 		}
 
@@ -291,9 +291,9 @@ func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVer
 		moveCandidate.Err = &errStr
 	}
 	sendLatestEngineMove(moveChan, engineMove{
-		moveData:             moveCandidate,
-		isFinalUpdate:        true,
-		searchDidNotComplete: searchDidNotComplete,
+		moveData:         moveCandidate,
+		isFinalUpdate:    true,
+		searchIsComplete: searchIsComplete,
 	})
 }
 

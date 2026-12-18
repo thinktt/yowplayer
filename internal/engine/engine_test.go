@@ -62,7 +62,7 @@ func TestReadEngineOutPublishesLatestCandidate(t *testing.T) {
 	if result.moveData.SearchID == nil || *result.moveData.SearchID != 200 {
 		t.Fatalf("expected the latest search ID to be 200, got %+v", result.moveData)
 	}
-	if result.moveData.Warning == nil || !result.searchDidNotComplete {
+	if result.moveData.Warning == nil || result.searchIsComplete {
 		t.Fatal("expected an early return warning when the engine output ends before a final move")
 	}
 }
@@ -76,7 +76,7 @@ func TestReadEngineOutKeepsSearchPostWithFinalMove(t *testing.T) {
 
 	result := <-moveChan
 	move := result.moveData
-	if result.searchDidNotComplete || move.CoordinateMove != "e2e4" || move.Warning != nil {
+	if !result.searchIsComplete || move.CoordinateMove != "e2e4" || move.Warning != nil {
 		t.Fatalf("expected a completed search, got %+v", result)
 	}
 	if move.WorkTime == nil || *move.WorkTime != 0 || move.SearchID == nil || *move.SearchID != 0 {
@@ -93,7 +93,7 @@ func TestReadEngineOutStopsAtRequestedSearchID(t *testing.T) {
 
 	result := <-moveChan
 	move := result.moveData
-	if !result.searchDidNotComplete || move.AlgebraMove != "e4" || move.Warning != nil {
+	if result.searchIsComplete || move.AlgebraMove != "e4" || move.Warning != nil {
 		t.Fatalf("expected the candidate at the requested stop ID, got %+v", result)
 	}
 	if move.WorkTime == nil || *move.WorkTime != 600000 || move.SearchID == nil || *move.SearchID != 100 {
