@@ -8,6 +8,7 @@ import (
 
 	"github.com/nats-io/nats.go"
 	"github.com/sirupsen/logrus"
+	"github.com/thinktt/yowking/internal/books"
 	"github.com/thinktt/yowking/internal/moves"
 	"github.com/thinktt/yowking/pkg/models"
 )
@@ -20,6 +21,14 @@ const (
 )
 
 func main() {
+	var err error
+	if os.Getenv("CACHE_ALL_BOOKS") == "true" {
+		err = books.PreloadBooks()
+	}
+	if err != nil {
+		log.Fatalf("Error preloading opening books: %v", err)
+	}
+
 	token := os.Getenv("NATS_TOKEN")
 	if token == "" {
 		log.Fatal("NATS_TOKEN environment variable is not set")
