@@ -221,6 +221,7 @@ func publishMoveResponse(js nats.JetStreamContext, moveReq models.MoveReq, moveD
 	moveData.GameId = moveReq.GameId
 	moveData.WorkerTag = getTagOrDefault(moveReq.WorkerTag)
 	moveData.Index = len(moveReq.Moves)
+	moveData.Host = os.Getenv("WORKER_HOST")
 
 	// Convert your moveData to JSON
 	data, err := json.Marshal(moveData)
