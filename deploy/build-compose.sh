@@ -26,9 +26,10 @@ trap 'rm -f "$output"' EXIT
   printf 'name: yowplayer\n\nx-worker: &worker\n  image: "%s"\n' "$image"
   cat <<'YAML'
   environment:
-    NATS_TOKEN: ${NATS_TOKEN:-}
+    NATS_TOKEN: ${NATS_TOKEN:?Set NATS_TOKEN in .env}
     NATS_URL: ${NATS_URL:-nats:4222}
     WORKER_TAG: ${WORKER_TAG:-}
+    WORKER_HOST: ${WORKER_HOST:?Set WORKER_HOST in .env}
     ENGINE_MOVE_TIMEOUT: ${ENGINE_MOVE_TIMEOUT:-}
     SHOULD_LOG_ENGINE: ${SHOULD_LOG_ENGINE:-}
   pids_limit: 8192
