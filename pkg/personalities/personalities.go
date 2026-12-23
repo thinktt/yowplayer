@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/thinktt/yowking/internal/assets"
 	"github.com/thinktt/yowking/pkg/models"
 )
 
@@ -33,7 +34,7 @@ func Reload() {
 }
 
 func loadCmps() {
-	file, err := os.Open("personalities.json")
+	file, err := assets.Open("personalities.json")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Error opening file:", err)
 		return
@@ -47,7 +48,7 @@ func loadCmps() {
 }
 
 func loadClockTimes() {
-	clockTimesFile, err := os.Open("clockTimes.json")
+	clockTimesFile, err := assets.Open("clockTimes.json")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return
