@@ -23,6 +23,7 @@
 
   <script type="module">
     const worker = new Worker('./yowplayer-worker.js', { type: 'module' })
+    window.yowWorker = worker
     const request = document.querySelector('#request')
     const send = document.querySelector('#send')
     const output = document.querySelector('#output')
