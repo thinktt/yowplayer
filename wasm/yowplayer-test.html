@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yowplayer WASM test</title>
+</head>
+<body>
+  <h1>Yowplayer WASM test</h1>
+  <label for="request">Move request</label>
+  <div>
+    <textarea id="request" rows="9" cols="40">{
+  "cmpName": "Wizard",
+  "gameId": "wasm-demo",
+  "moves": ["e2e4"],
+  "gameSeed": 12345,
+  "clockTime": 1000,
+  "shouldSkipBook": true
+}</textarea>
+  </div>
+  <button id="send" disabled>Get move</button>
+  <pre id="output" aria-live="polite">Loading Yowplayer…</pre>
+
+  <script type="module">
+    const worker = new Worker('./yowplayer-worker.js', { type: 'module' })
+    window.yowWorker = worker
+    const request = document.querySelector('#request')
+    const send = document.querySelector('#send')
+    const output = document.querySelector('#output')
+    let isReady = false
+
+    worker.onmessage = ({ data }) => {
+      if (data.ready) isReady = true
+      send.disabled = !isReady
+      output.textContent = data.ready ? 'Ready' : JSON.stringify(data, null, 2)
+    }
+
+    worker.onerror = ({ message }) => {
+      output.textContent = message
+    }
+
+    send.onclick = () => {
+      try {
+        const moveReq = JSON.parse(request.value)
+        worker.postMessage(moveReq)
+        send.disabled = true
+        output.textContent = 'Getting move…'
+      } catch (error) {
+        output.textContent = error.message
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+dist/rook.wasm
+dist/rook-worker.js
+dist/yowplayer.wasm
+dist/wasm_exec.js
+dist/yowplayer-worker.js
+dist/yowplayer-test.html

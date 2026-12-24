@@ -35,17 +35,25 @@ tasks:
         echo "actual hash : $hash"'
     
   import:rook:
-    desc: Step 2 - Import Rook v1.0.0 for Alpine Linux x86_64
+    desc: Step 2 - Import Rook v1.1.0 for Alpine Linux x86_64 and browsers
+    vars:
+      ROOK_RELEASE_URL: "https://github.com/thinktt/rook/releases/download/v1.1.0"
     cmds:
-      - curl -fsSL --retry 3 -o assets/rook-1.0.0-linux-x86_64-static https://github.com/thinktt/rook/releases/download/v1.0.0/rook-1.0.0-linux-x86_64-static
-      - printf '%s  %s\n' afe8546600a35d7a08ce90ac51d70e603fc2aa0b43861408f9a16d4e105eca00 assets/rook-1.0.0-linux-x86_64-static | sha256sum -c -
-      - chmod 755 assets/rook-1.0.0-linux-x86_64-static
-      - mv -f assets/rook-1.0.0-linux-x86_64-static assets/rook
+      - curl -fsSL --retry 3 -o assets/rook-1.1.0-linux-x86_64-static "{{.ROOK_RELEASE_URL}}/rook-1.1.0-linux-x86_64-static"
+      - printf '%s  %s\n' afe8546600a35d7a08ce90ac51d70e603fc2aa0b43861408f9a16d4e105eca00 assets/rook-1.1.0-linux-x86_64-static | sha256sum -c -
+      - chmod 755 assets/rook-1.1.0-linux-x86_64-static
+      - mv -f assets/rook-1.1.0-linux-x86_64-static assets/rook
+      - curl -fsSL --retry 3 -o assets/rook.wasm.download "{{.ROOK_RELEASE_URL}}/rook.wasm"
+      - printf '%s  %s\n' 3446dad7c5f558794b8cbf0ddd5ddf0c420c2a3f6d5787e054383bafa7fa39f4 assets/rook.wasm.download | sha256sum -c -
+      - mv -f assets/rook.wasm.download assets/rook.wasm
+      - curl -fsSL --retry 3 -o assets/rook-worker.js.download "{{.ROOK_RELEASE_URL}}/rook-worker.js"
+      - printf '%s  %s\n' 255ab1de5be432964863f0fab0a3b08b74096838a8cdc24461e1c6d964a35c59 assets/rook-worker.js.download | sha256sum -c -
+      - mv -f assets/rook-worker.js.download assets/rook-worker.js
 
   build:dist:
-    desc: Step 3 - Build dist/ with Rook, books, personalities, and worker tools
+    desc: Step 3 - Build dist/ with shared assets and native and browser workers
     preconditions:
-      - sh: test -x assets/rook
+      - sh: test -x assets/rook && test -s assets/rook.wasm && test -s assets/rook-worker.js
         msg: Run task import:rook first.
     cmds:
       - docker build -f Dockerfile.dist -t {{.DEPS_IMAGE}} .
@@ -55,9 +63,19 @@ tasks:
       - docker cp yowdeps-build:/build/dist ./dist
       - docker rm yowdeps-build
       - cp assets/rook dist/rook
+      - cp assets/rook.wasm assets/rook-worker.js dist/
       - cp assets/clockTimes.json dist/clockTimes.json
       - cp -r fixtures dist/fixtures
       - task gobuild
+      - task: build:wasm
+
+  build:wasm:
+    desc: Build Yowplayer browser files into dist/
+    cmds:
+      - mkdir -p dist
+      - GOOS=js GOARCH=wasm go build -o dist/yowplayer.wasm ./cmd/wasmworker
+      - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/
+      - cp wasm/yowplayer-worker.js wasm/yowplayer-test.html dist/
 
   build:image:
     desc: Step 4 - Build the YowPlayer image
