@@ -8,7 +8,6 @@ import (
 	"html/template"
 	"io"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,7 +15,6 @@ import (
 
 	"github.com/sirupsen/logrus"
 	"github.com/thinktt/yowking/pkg/models"
-	"golang.org/x/sys/unix"
 )
 
 type MoveData = models.MoveData
@@ -26,10 +24,7 @@ var engineLock sync.Mutex
 var logger = logrus.New()
 var log *logrus.Entry
 
-const (
-	defaultMoveTimeout = 15 * time.Minute
-	engineStopTimeout  = 5 * time.Second
-)
+const defaultMoveTimeout = 15 * time.Minute
 
 type engineMove struct {
 	moveData         MoveData
@@ -194,42 +189,6 @@ func getMoveTimeout() (time.Duration, error) {
 
 func hasMove(moveData MoveData) bool {
 	return moveData.CoordinateMove != "" || moveData.AlgebraMove != ""
-}
-
-func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
-	if _, err := engine.Write([]byte("quit\n")); err != nil {
-		log.WithError(err).Debug("failed to send quit to engine")
-	}
-	if err := engine.Close(); err != nil {
-		log.WithError(err).Debug("failed to close engine input")
-	}
-	waitDone := make(chan error, 1)
-	go func() {
-		waitDone <- cmd.Wait()
-	}()
-
-	select {
-	case err := <-waitDone:
-		if err != nil {
-			log.WithError(err).Debug("engine exited with error")
-		}
-	case <-time.After(engineStopTimeout):
-		log.Warn("engine did not exit after quit; killing process group")
-		if err := unix.Kill(-cmd.Process.Pid, unix.SIGKILL); err != nil {
-			log.WithError(err).Debug("failed to kill engine process group")
-			_ = cmd.Process.Kill()
-		}
-		select {
-		case err := <-waitDone:
-			if err != nil {
-				log.WithError(err).Debug("engine exited after kill")
-			}
-		case <-time.After(engineStopTimeout):
-			log.Error("engine did not exit after kill")
-		}
-	}
-
-	log.Println("engine closed")
 }
 
 func readEngineOut(s *bufio.Scanner, moveChan chan engineMove, stopId int, isVerboseMode bool, log *logrus.Entry) {

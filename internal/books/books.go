@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	chess "github.com/corentings/chess/v2"
+	"github.com/thinktt/yowking/internal/assets"
 	"github.com/thinktt/yowking/pkg/models"
 )
 
@@ -170,7 +171,7 @@ func getBook(bookName string) (*chess.PolyglotBook, error) {
 func loadBook(bookName string) (*chess.PolyglotBook, error) {
 	bookPath := filepath.Join(booksDir, bookName)
 
-	f, err := os.Open(bookPath)
+	f, err := assets.Open(bookPath)
 	if err != nil {
 		return nil, fmt.Errorf("open polyglot book %q: %w", bookPath, err)
 	}

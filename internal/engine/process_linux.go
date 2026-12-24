@@ -6,7 +6,13 @@ import (
 	"io"
 	"os/exec"
 	"syscall"
+	"time"
+
+	"github.com/sirupsen/logrus"
+	"golang.org/x/sys/unix"
 )
+
+const engineStopTimeout = 5 * time.Second
 
 var activeEngine *engineProcess
 
@@ -84,4 +90,40 @@ func Close() {
 func discardEngine() {
 	stopEngine(activeEngine.stdin, activeEngine.cmd, log)
 	activeEngine = nil
+}
+
+func stopEngine(engine io.WriteCloser, cmd *exec.Cmd, log *logrus.Entry) {
+	if _, err := engine.Write([]byte("quit\n")); err != nil {
+		log.WithError(err).Debug("failed to send quit to engine")
+	}
+	if err := engine.Close(); err != nil {
+		log.WithError(err).Debug("failed to close engine input")
+	}
+	waitDone := make(chan error, 1)
+	go func() {
+		waitDone <- cmd.Wait()
+	}()
+
+	select {
+	case err := <-waitDone:
+		if err != nil {
+			log.WithError(err).Debug("engine exited with error")
+		}
+	case <-time.After(engineStopTimeout):
+		log.Warn("engine did not exit after quit; killing process group")
+		if err := unix.Kill(-cmd.Process.Pid, unix.SIGKILL); err != nil {
+			log.WithError(err).Debug("failed to kill engine process group")
+			_ = cmd.Process.Kill()
+		}
+		select {
+		case err := <-waitDone:
+			if err != nil {
+				log.WithError(err).Debug("engine exited after kill")
+			}
+		case <-time.After(engineStopTimeout):
+			log.Error("engine did not exit after kill")
+		}
+	}
+
+	log.Println("engine closed")
 }

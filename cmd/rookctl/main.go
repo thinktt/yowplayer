@@ -136,8 +136,7 @@ func prepareLocalRuntime(binaryDirectoryPath string) error {
 	if err := os.Chdir(binaryDirectoryPath); err != nil {
 		return fmt.Errorf("change dir to %q: %w", binaryDirectoryPath, err)
 	}
-	personalities.Reload()
-	return nil
+	return personalities.Load()
 }
 
 func runBookCommand(commandArgs []string) error {
