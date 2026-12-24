@@ -11,6 +11,7 @@ import (
 	"github.com/thinktt/yowking/internal/books"
 	"github.com/thinktt/yowking/internal/moves"
 	"github.com/thinktt/yowking/pkg/models"
+	"github.com/thinktt/yowking/pkg/personalities"
 )
 
 var log = logrus.New()
@@ -21,7 +22,11 @@ const (
 )
 
 func main() {
-	var err error
+	err := personalities.Load()
+	if err != nil {
+		log.Fatalf("Error loading personalities or clock times: %v", err)
+	}
+
 	if os.Getenv("CACHE_ALL_BOOKS") == "true" {
 		err = books.PreloadBooks()
 	}

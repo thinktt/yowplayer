@@ -3,6 +3,7 @@ package personalities
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 
@@ -20,46 +21,48 @@ type Clocktimes struct {
 
 var clockTimes Clocktimes
 
-func init() {
-	loadCmps()
-	loadClockTimes()
-}
-
-// Reload reloads personalities and clock times from the current working directory.
-func Reload() {
-	CmpMap = make(map[string]models.Cmp)
-	clockTimes = Clocktimes{}
-	loadCmps()
-	loadClockTimes()
-}
-
-func loadCmps() {
-	file, err := assets.Open("personalities.json")
+// Load reads the personalities and their clock times before move requests are accepted.
+func Load() error {
+	var cmps map[string]models.Cmp
+	err := loadJSON("personalities.json", &cmps)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error opening file:", err)
-		return
+		return err
+	}
+	if len(cmps) == 0 {
+		return fmt.Errorf("personalities.json contains no personalities")
+	}
+
+	var clocks Clocktimes
+	err = loadJSON("clockTimes.json", &clocks)
+	if err != nil {
+		return err
+	}
+	if clocks.Easy <= 0 || clocks.Hard <= 0 || clocks.Gm <= 0 {
+		return fmt.Errorf("clockTimes.json requires positive Easy, Hard, and GM values")
+	}
+
+	CmpMap = cmps
+	clockTimes = clocks
+	fmt.Fprintf(os.Stderr, "clockTimes loaded: %+v\n", clockTimes)
+	return nil
+}
+
+func loadJSON(path string, target any) error {
+	file, err := assets.Open(path)
+	if err != nil {
+		return err
 	}
 	defer file.Close()
 
-	err = json.NewDecoder(file).Decode(&CmpMap)
+	data, err := io.ReadAll(file)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error decoding JSON:", err)
+		return fmt.Errorf("read %s: %w", path, err)
 	}
-}
-
-func loadClockTimes() {
-	clockTimesFile, err := assets.Open("clockTimes.json")
+	err = json.Unmarshal(data, target)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return
+		return fmt.Errorf("decode %s: %w", path, err)
 	}
-	defer clockTimesFile.Close()
-	err = json.NewDecoder(clockTimesFile).Decode(&clockTimes)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return
-	}
-	fmt.Fprintf(os.Stderr, "clockTimes loaded: %+v\n", clockTimes)
+	return nil
 }
 
 func GetDrawEval(currentEval int, settings models.MoveReq) bool {
