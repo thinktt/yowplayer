@@ -32,21 +32,21 @@ func HandleMoveReq(moveReq models.MoveReq) (models.MoveData, error) {
 	moveSeed := getMoveSeed(moveReq)
 	platform := runtime.GOOS + "/" + runtime.GOARCH
 
-	if moveReq.ShouldSkipBook {
-		logContext.Println("shouldSkipBook is set, skipping book check")
-	} else if cmp.Book != "" {
+	shouldCheckBook := !moveReq.ShouldSkipBook && cmp.Book != ""
+	if shouldCheckBook {
 		bookMove, err := books.GetMove(moveReq.Moves, cmp.Book, moveSeed)
-		if err == nil {
+		switch {
+		case err == nil:
 			bookMove.Platform = platform
 			bookMove.GameId = moveReq.GameId
 			bookMove.WorkerTag = moveReq.WorkerTag
 			logContext.Println("book move found:", bookMove.CoordinateMove)
 			return bookMove, nil
-		}
-		if !errors.Is(err, books.ErrNoBookMove) {
+		case errors.Is(err, books.ErrNoBookMove):
+			logContext.Println("no book move found, sending move to engine")
+		default:
 			return models.MoveData{}, err
 		}
-		logContext.Println("no book move found, sending move to engine")
 	}
 
 	settings := moveReq
