@@ -75,7 +75,7 @@ tasks:
       - mkdir -p dist
       - GOOS=js GOARCH=wasm go build -o dist/yowplayer.wasm ./cmd/wasmworker
       - cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/
-      - cp wasm/yowplayer-worker.js wasm/yowplayer-test.html dist/
+      - cp wasm/yowplayer.js wasm/yowplayer-worker.js wasm/yowplayer-test.html wasm/yowplayer-test.js dist/
 
   build:image:
     desc: Step 4 - Build the YowPlayer image
