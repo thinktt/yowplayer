@@ -30,6 +30,7 @@
     let isReady = false
 
     worker.onmessage = ({ data }) => {
+      if (data.loggingMode) return
       if (data.ready) isReady = true
       send.disabled = !isReady
       output.textContent = data.ready ? 'Ready' : JSON.stringify(data, null, 2)
@@ -42,7 +43,7 @@
     send.onclick = () => {
       try {
         const moveReq = JSON.parse(request.value)
-        worker.postMessage(moveReq)
+        worker.postMessage({ command: 'move', moveReq })
         send.disabled = true
         output.textContent = 'Getting move…'
       } catch (error) {
