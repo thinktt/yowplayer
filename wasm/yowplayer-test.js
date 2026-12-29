@@ -8,6 +8,7 @@ const promotionControl = document.querySelector('#promotion-control')
 const personality = document.querySelector('#personality')
 const request = document.querySelector('#request')
 const send = document.querySelector('#send')
+const benchmark = document.querySelector('#benchmark')
 const output = document.querySelector('#output')
 
 const files = 'abcdefgh'
@@ -221,6 +222,7 @@ function resetBoard(moveReq) {
 function setBusy(value) {
   isBusy = value
   send.disabled = value
+  benchmark.disabled = value
   reset.disabled = value
   request.readOnly = value
   board.inert = value
@@ -257,6 +259,19 @@ send.onclick = async () => {
   }
 }
 
+benchmark.onclick = async () => {
+  setBusy(true)
+  try {
+    output.textContent = 'Running benchmark…'
+    const results = await player.benchmark()
+    output.textContent = JSON.stringify(results, null, 2)
+  } catch (error) {
+    output.textContent = error.message
+  } finally {
+    setBusy(false)
+  }
+}
+
 async function loadPersonalities() {
   const response = await fetch('./personalities.json')
   if (!response.ok) throw new Error(`Could not load personalities (HTTP ${response.status})`)
@@ -279,6 +294,7 @@ try {
   window.yowplayer = player
   output.textContent = 'Ready'
   send.disabled = false
+  benchmark.disabled = false
 } catch (error) {
   output.textContent = error.message
 }
