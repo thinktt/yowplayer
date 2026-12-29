@@ -39,7 +39,7 @@ When run directly, `rookworker` loads one book at a time by default. Set
 sets this for every container. Set it to `false` in the container environment
 to use lazy single-book loading.
 
-## Build and Deploy
+## Build and Deploy the Linux Worker
 
 ```sh
 task import:cm
@@ -54,18 +54,23 @@ task deploy
 
 Run `task --list --sort none` to see the other tasks. For a quick test, `task deploy:dev` starts one worker from `deploy/compose.dev.yaml`. `task dexi` rebuilds and runs it in the foreground. `task din` rebuilds, starts it in the background, and opens a shell.
 
-## WASM
+## Build the Browser WASM Worker
 
-Run `task import:cm`, `task import:rook`, and `task build:dist` to build the
-browser files and their assets. To rebuild just YowPlayer's browser files,
-run `task build:wasm`.
+To build the browser version of YowPlayer and its assets, run the following tasks.
 
-Import `createYowplayer()` from `yowplayer.js` and call
-`player.getMove(moveReq)` to get a move in the browser without NATS.
+```sh
+task import:cm
+task import:rook
+task build:dist
+```
 
-For the demo, run `task build:wasm:demo`, serve `dist/` over HTTP, and open
-`yowplayer-test.html`. Use **Run benchmark** to time an opening book lookup
-and two engine searches.
+Build the test page separately.
+
+```sh
+task build:wasm:demo
+```
+
+Serve `dist/` over HTTP and open `yowplayer-test.html`.
 
 ## rookctl
 
