@@ -4,6 +4,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"strconv"
 	"syscall/js"
 
 	"github.com/thinktt/yowking/internal/moves"
@@ -30,6 +32,19 @@ func main() {
 	})
 	defer acceptMove.Release()
 	js.Global().Set("acceptYowplayerMove", acceptMove)
+
+	setEngineLogging := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		isEnabled := args[0].Bool()
+		value := strconv.FormatBool(isEnabled)
+		err := os.Setenv("SHOULD_LOG_ENGINE", value)
+		if err != nil {
+			return err.Error()
+		}
+		return nil
+	})
+	defer setEngineLogging.Release()
+	js.Global().Set("setYowplayerEngineLogging", setEngineLogging)
+
 	js.Global().Call("postMessage", map[string]any{"ready": true})
 
 	// Run one request at a time and let the JS callback return immediately

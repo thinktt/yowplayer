@@ -8,7 +8,7 @@ YowPlayer is the chess worker for Ye Old Wizard. It gets move requests from NATS
 
 - `dist/rookworker` is the Linux worker
 - `dist/rookctl` is the local CLI for testing the engine and books
-- `dist/rook` is Rook v1.0.0 for Linux x86-64
+- `dist/rook` is Rook v1.1.0 for Linux x86-64
 - `dist/personalities.json` is built directly from the Chessmaster `.CMP` files
 - `dist/books/` contains the converted opening books
 - `dist/clockTimes.json` contains the Easy, Hard, and GM Work Clock settings
@@ -39,7 +39,7 @@ When run directly, `rookworker` loads one book at a time by default. Set
 sets this for every container. Set it to `false` in the container environment
 to use lazy single-book loading.
 
-## Build and Deploy
+## Build and Deploy the Linux Worker
 
 ```sh
 task import:cm
@@ -53,6 +53,24 @@ task deploy
 `task build:image` tags the image as `zen:5000/yowplayer:latest`. `task build:deployment` writes `deploy/compose.rook.yaml` with one worker by default. Use `WORKERS=6 task build:deployment` for six workers or `WORKERS=all task build:deployment` for one per logical CPU available to Docker.
 
 Run `task --list --sort none` to see the other tasks. For a quick test, `task deploy:dev` starts one worker from `deploy/compose.dev.yaml`. `task dexi` rebuilds and runs it in the foreground. `task din` rebuilds, starts it in the background, and opens a shell.
+
+## Build the Browser WASM Worker
+
+To build the browser version of YowPlayer and its assets, run the following tasks.
+
+```sh
+task import:cm
+task import:rook
+task build:dist
+```
+
+Build the test page separately.
+
+```sh
+task build:wasm:demo
+```
+
+Serve `dist/` over HTTP and open `yowplayer-test.html`.
 
 ## rookctl
 

@@ -274,6 +274,11 @@ func readEngineErrs(r io.Reader) {
 	s := bufio.NewScanner(r)
 	for s.Scan() {
 		engineLine := s.Text()
+		isSeedDiagnostic := strings.HasPrefix(engineLine, "KING_SEARCH_SEED ")
+		if isSeedDiagnostic {
+			logger.Info(engineLine)
+			continue
+		}
 		logger.Error("Engine ERR:", engineLine)
 	}
 	if err := s.Err(); err != nil {

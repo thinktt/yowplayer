@@ -4,51 +4,112 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Yowplayer WASM test</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 1rem/1.5 system-ui, sans-serif;
+      color: #ccc;
+      background: #333;
+    }
+    body { margin: 2rem auto; padding: 0 1rem; max-width: 66rem; }
+    h1 { margin: 0 0 1.5rem; font-size: 1.65rem; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      aspect-ratio: 1;
+      overflow: hidden;
+      border: 1px solid #625444;
+      border-radius: 0.4rem;
+    }
+    .square {
+      position: relative;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: #efdfc4;
+      color: #161b18;
+      font: clamp(1.65rem, 5.5vw, 2.9rem)/1 "DejaVu Sans", "Segoe UI Symbol", sans-serif;
+      cursor: pointer;
+    }
+    .square.dark { background: #9c6d4e; }
+    .square.last { box-shadow: inset 0 0 0 3px #b62e3b; }
+    .square.selected { background: #b9595c; }
+    .square:focus-visible { z-index: 1; outline: 3px solid #195d42; outline-offset: -3px; }
+    .square.white .piece { color: #fffaf0; -webkit-text-stroke: 1px #423322; }
+    .coordinate { position: absolute; font: 700 0.65rem/1 system-ui, sans-serif; pointer-events: none; }
+    .rank { top: 0.2rem; left: 0.25rem; }
+    .file { right: 0.25rem; bottom: 0.2rem; }
+    .board-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.75rem 0; }
+    #position { margin: 0; flex: 1; }
+    .caller { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
+    .caller label, h2 { font-weight: 600; }
+    .caller label { display: block; }
+    h2 { margin: 0.75rem 0 0; font-size: 1rem; }
+    textarea, select, button { font: inherit; }
+    select, textarea, pre {
+      box-sizing: border-box;
+      width: 100%;
+      border: 1px solid #666;
+      border-radius: 0.35rem;
+      background: #292929;
+      color: inherit;
+      padding: 0.6rem;
+    }
+    textarea, pre { font: 0.9rem/1.5 ui-monospace, monospace; }
+    textarea { resize: vertical; }
+    pre { margin: 0; min-height: 3rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+    #send, #reset { justify-self: start; padding: 0.4rem 0.8rem; border-radius: 0.35rem; cursor: pointer; }
+    #send { background: #214d3a; color: white; border: 1px solid #214d3a; }
+    #reset { background: #292929; color: inherit; border: 1px solid #666; }
+    #send:disabled { opacity: 0.55; cursor: default; }
+    #promotion { width: auto; }
+    @media (max-width: 46rem) {
+      main { grid-template-columns: 1fr; gap: 1rem; }
+      .square { font-size: clamp(1.6rem, 7vw, 3.4rem); }
+    }
+  </style>
 </head>
 <body>
   <h1>Yowplayer WASM test</h1>
-  <label for="request">Move request</label>
-  <div>
-    <textarea id="request" rows="9" cols="40">{
+  <main>
+    <section aria-label="Chess position">
+      <div id="board" class="board" role="group" aria-label="Chessboard"></div>
+      <div class="board-controls">
+        <p id="position" role="status">White to move</p>
+        <label id="promotion-control" hidden>
+          Promote to
+          <select id="promotion">
+            <option value="q">Queen</option>
+            <option value="r">Rook</option>
+            <option value="b">Bishop</option>
+            <option value="n">Knight</option>
+          </select>
+        </label>
+        <button id="reset" type="button">Reset board</button>
+      </div>
+    </section>
+    <section class="caller" aria-label="Move caller">
+      <label for="personality">Personality</label>
+      <select id="personality" disabled>
+        <option value="">Select a personality</option>
+      </select>
+      <label for="request">Move request</label>
+      <textarea id="request" rows="10" spellcheck="false">{
   "cmpName": "Wizard",
   "gameId": "wasm-demo",
-  "moves": ["e2e4"],
-  "gameSeed": 12345,
-  "clockTime": 1000,
-  "shouldSkipBook": true
+  "moves": [],
+  "gameSeed": 12345
 }</textarea>
-  </div>
-  <button id="send" disabled>Get move</button>
-  <pre id="output" aria-live="polite">Loading Yowplayer…</pre>
-
-  <script type="module">
-    const worker = new Worker('./yowplayer-worker.js', { type: 'module' })
-    window.yowWorker = worker
-    const request = document.querySelector('#request')
-    const send = document.querySelector('#send')
-    const output = document.querySelector('#output')
-    let isReady = false
-
-    worker.onmessage = ({ data }) => {
-      if (data.ready) isReady = true
-      send.disabled = !isReady
-      output.textContent = data.ready ? 'Ready' : JSON.stringify(data, null, 2)
-    }
-
-    worker.onerror = ({ message }) => {
-      output.textContent = message
-    }
-
-    send.onclick = () => {
-      try {
-        const moveReq = JSON.parse(request.value)
-        worker.postMessage(moveReq)
-        send.disabled = true
-        output.textContent = 'Getting move…'
-      } catch (error) {
-        output.textContent = error.message
-      }
-    }
-  </script>
+      <button id="send" type="button" disabled>Get move</button>
+      <button id="benchmark" type="button" disabled>Run benchmark</button>
+      <h2>Output</h2>
+      <pre id="output" aria-live="polite">Loading Yowplayer…</pre>
+    </section>
+  </main>
+  <script type="module" src="./yowplayer-test.js"></script>
 </body>
 </html>
